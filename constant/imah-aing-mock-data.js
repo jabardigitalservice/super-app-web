@@ -32,9 +32,9 @@ const mockItem = (no, scenario, statusId, savedSteps) => ({
 
 export const IMAH_AING_MOCK_ITEMS = Object.freeze([
   mockItem(1, 'Kosong', 'provincial_aid_determination', 0),
-  mockItem(2, 'Bukti Transfer saja', 'regency_aid_determination', 1),
+  mockItem(2, 'Bukti Transfer saja', 'aid_received', 1),
   mockItem(3, 'Sampai Tahap 1', 'rutilahu_repair_process', 2),
   mockItem(4, 'Sampai Tahap 2', 'rutilahu_repair_process', 3),
-  mockItem(5, 'Lengkap', 'rutilahu_repair_process', 4),
+  mockItem(5, 'Lengkap', 'finished', 4),
   mockItem(6, 'Tidak memenuhi', 'verified', 0),
 ])

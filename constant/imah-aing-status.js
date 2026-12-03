@@ -28,6 +28,7 @@ export const IMAH_AING_STATUS = {
   // coordination (akhir)
   rutilahu_repair_process: { id: 'rutilahu_repair_process', phase: 'coordination', name: 'Proses Perbaikan Rutilahu', color: 'light-blue', hex: '#1E88E5' },
   aid_received:            { id: 'aid_received',            phase: 'coordination', name: 'Telah Menerima Bantuan',    color: 'green',      hex: '#166534' },
+  finished:                { id: 'finished',                phase: 'coordination', name: 'Selesai',                   color: 'green',      hex: '#166534' },
 }
 
 /** Status yang boleh memicu tombol Ajukan Sanggah di Riwayat */
@@ -62,8 +63,8 @@ export const getImahAingStatus = (key, fallbackName) =>
 
 /**
  * 9 tahapan proses ImahAing untuk horizontal step flow di History (PreviewModal).
- * Tahap Verval Lapangan dan Penyerahan Bantuan belum punya status backend,
- * sehingga keduanya tetap tampil sebagai tahap visual sampai mapping tersedia.
+ * Tahap Verval Lapangan belum punya status backend, sehingga tetap tampil
+ * sebagai tahap visual sampai mapping tersedia.
  * `statuses` = daftar `complaint_status_id` yang memetakan ke step tsb.
  */
 export const IMAH_AING_STEP_FLOW = Object.freeze([
@@ -73,9 +74,9 @@ export const IMAH_AING_STEP_FLOW = Object.freeze([
   { id: 'aid_submission',         label: 'Pengajuan Calon Penerima Bantuan',    statuses: ['regency_aid_submission', 'provincial_aid_submission', 'central_aid_submission', 'other_aid_submission'] },
   { id: 'field_verification',     label: 'Verval Lapangan',                     statuses: [] },
   { id: 'aid_determination',      label: 'Penetapan Penerima Bantuan',          statuses: ['regency_aid_determination', 'provincial_aid_determination', 'central_aid_determination', 'other_aid_determination'] },
-  { id: 'aid_handover',           label: 'Penyerahan Bantuan',                  statuses: [] },
+  { id: 'aid_handover',           label: 'Penyerahan Bantuan',                  statuses: ['aid_received'] },
   { id: 'rutilahu_repair',        label: 'Pelaksanaan Perbaikan',               statuses: ['rutilahu_repair_process'] },
-  { id: 'aid_received',           label: 'Selesai',                             statuses: ['aid_received'] },
+  { id: 'finished',               label: 'Selesai',                             statuses: ['finished'] },
 ])
 
 /** Status yang bukan bagian jalur normal 9 step — step flow disembunyikan */
@@ -93,7 +94,7 @@ export const IMAH_AING_STEP_FLOW_HIDDEN_STATUSES = Object.freeze([
  *
  * - Status di IMAH_AING_STEP_FLOW_HIDDEN_STATUSES atau tidak dikenal → `{ hidden: true }`
  * - Selain itu: index sebelum step yang match = `completed`, step yang match = `active`,
- *   sisanya = `pending`. Kecuali `aid_received` (step terakhir) → semua step `completed`.
+ *   sisanya = `pending`. Kecuali `finished` (step terakhir) → semua step `completed`.
  */
 export const getImahAingStepFlow = (statusKey) => {
   if (!statusKey || IMAH_AING_STEP_FLOW_HIDDEN_STATUSES.includes(statusKey)) {
@@ -150,6 +151,8 @@ export const PROGRESS_ELIGIBLE_STATUSES = Object.freeze([
   'central_aid_determination',
   'other_aid_determination',
   'rutilahu_repair_process',
+  'aid_received',
+  'finished',
 ])
 
 export const canUpdateProgressStatus = (statusKey) =>
