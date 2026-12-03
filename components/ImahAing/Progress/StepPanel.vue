@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col gap-2">
     <h2 class="text-sm font-medium text-black font-roboto dark:text-dark-emphasis-high">
-      {{ title }} <span v-if="!isSaved" class="text-red-500">*</span>
+      {{ title }} <span v-if="!showSaved" class="text-red-500">*</span>
     </h2>
-    <p v-if="!isSaved" class="font-lato text-[12px] leading-[18px] text-gray-600 dark:text-dark-emphasis-high">
+    <p v-if="!showSaved" class="font-lato text-[12px] leading-[18px] text-gray-600 dark:text-dark-emphasis-high">
       Ukuran maksimal file 5 MB{{ isSingle ? '' : ' per foto' }}. Format yang didukung adalah {{ rule.formatLabel }}.
     </p>
     <p v-if="statusText" class="font-lato text-[13px] text-gray-600 dark:text-dark-text-medium">
@@ -12,13 +12,17 @@
 
     <!-- Tersimpan: hanya preview. `p-0.5` memberi ruang ring fokus di dalam area geser -->
     <ul
-      v-if="isSaved"
+      v-if="showSaved"
       class="flex gap-2 overflow-x-auto p-0.5 pb-2"
       :aria-label="`${title} tersimpan`"
     >
       <li v-for="(file, index) in saved" :key="fileKey(file)" class="flex-shrink-0 max-w-full">
+        <!-- URL dari server tidak valid: nama saja -->
+        <span v-if="!file.url" class="block text-sm text-gray-900 break-all dark:text-dark-emphasis-high">
+          {{ file.name }} (pratinjau tidak tersedia)
+        </span>
         <a
-          v-if="isPdf(file)"
+          v-else-if="isPdf(file)"
           :href="file.url"
           target="_blank"
           rel="noopener"
@@ -43,6 +47,19 @@
         </a>
       </li>
     </ul>
+
+    <div v-if="showSaved" class="flex md:justify-end">
+      <Button
+        ref="replace"
+        class="w-full md:w-fit !justify-center"
+        variant="secondary"
+        type="button"
+        :aria-label="`Ganti berkas ${title}`"
+        @click="startEdit"
+      >
+        Ganti Berkas
+      </Button>
+    </div>
 
     <template v-else>
       <!-- Input BaseDropzone `hidden`, tidak bisa dicapai keyboard: pembungkus ini yang menerima fokus -->
@@ -82,17 +99,42 @@
       </p>
 
       <ul v-if="draft.length" class="space-y-4">
-        <li v-for="(file, index) in draft" :key="fileKey(file)" class="text-black dark:text-dark-emphasis-high">
+        <li
+          v-for="(entry, index) in draft"
+          :key="fileKey(entry)"
+          data-draft
+          class="flex flex-col gap-1 text-black dark:text-dark-emphasis-high"
+        >
           <BaseDropzoneUploadProgress
-            :file="file"
-            :image-url="previewUrl(file)"
-            status="HASDEFAULT"
+            :file="entry.file"
+            :image-url="previewUrl(entry)"
+            :image-size="entry.size"
+            :status="entry.status"
+            :progress="50"
             @delete="remove(index)"
+            @retry="upload(entry)"
           />
+          <p v-if="entry.error" role="alert" class="font-lato text-[13px] text-red-700 break-words dark:text-red-400">
+            {{ entry.name }}: {{ entry.error }}
+          </p>
         </li>
       </ul>
 
-      <div class="mt-2 flex md:justify-end">
+      <p v-if="!mock" class="font-lato text-[13px] text-gray-600 dark:text-dark-text-medium">
+        Penyimpanan ke server belum tersedia, berkas yang dipilih belum tersimpan.
+      </p>
+
+      <div class="mt-2 grid grid-cols-1 gap-2 md:flex md:justify-end">
+        <Button
+          v-if="isSaved"
+          class="w-full md:w-fit !justify-center"
+          variant="secondary"
+          type="button"
+          :disabled="busy"
+          @click="cancelEdit"
+        >
+          Batal Ganti
+        </Button>
         <Button
           class="w-full md:w-fit !justify-center"
           variant="primary"
@@ -110,9 +152,11 @@
 
 <script>
 import { convertHeicToJpg } from '~/utils/heic'
+import { mapUploadError } from '~/utils/upload'
 import {
   IMAH_AING_PROGRESS_STEPS,
   isProgressStepFilled,
+  canSaveProgressStep,
   getProgressFileError
 } from '~/constant/imah-aing-status'
 
@@ -123,15 +167,22 @@ export default {
       type: Number,
       required: true
     },
-    /** File tersimpan tahap ini, masing-masing membawa `url` preview */
-    saved: {
+    /** Data tersimpan semua langkah: `{ name, type, size, url }` per berkas */
+    allSaved: {
       type: Array,
       required: true
+    },
+    /** Mode data contoh: unggahan tiruan dan Simpan ke memori */
+    mock: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
     return {
+      /** `{ name, type, size, url, file, status, error, attempt }` */
       draft: [],
+      editing: false,
       errors: [],
       busy: false
     }
@@ -146,16 +197,32 @@ export default {
     title() {
       return this.isSingle ? this.rule.label : `Foto ${this.rule.label}`
     },
+    saved() {
+      return this.allSaved[this.step]
+    },
     isSaved() {
       return isProgressStepFilled(this.saved, this.step)
     },
+    showSaved() {
+      return this.isSaved && !this.editing
+    },
+    // shortcut: data asli belum bisa disimpan sampai PUT realisasi tersambung (#256 T7)
     canSave() {
-      return !this.busy && isProgressStepFilled(this.draft, this.step)
+      return this.mock && !this.busy && canSaveProgressStep(this.allSaved, this.step, this.draft)
     },
     statusText() {
-      if (this.isSaved) return 'Tersimpan'
+      if (this.showSaved) return 'Tersimpan'
+      if (this.editing) return 'Mengganti berkas tersimpan'
       if (this.draft.length) return 'File dipilih, belum disimpan'
       return this.isSingle ? 'Belum ada bukti transfer' : ''
+    }
+  },
+  watch: {
+    // Tersimpan (baru atau ganti) → kembali ke tampilan tersimpan
+    saved() {
+      this.editing = false
+      this.draft = []
+      this.errors = []
     }
   },
   created() {
@@ -165,15 +232,50 @@ export default {
     this.lastKey = 0
   },
   mounted() {
-    this.$nextTick(this.labelDeleteButtons)
+    this.$nextTick(this.labelEntryButtons)
   },
   updated() {
-    this.$nextTick(this.labelDeleteButtons)
+    this.$nextTick(this.labelEntryButtons)
   },
   beforeDestroy() {
     this.urls.forEach((url) => URL.revokeObjectURL(url))
   },
   methods: {
+    startEdit() {
+      // `File` kosong hanya untuk memenuhi prop BaseDropzoneUploadProgress
+      this.draft = this.saved.map((saved) => ({
+        ...saved,
+        file: new File([], saved.name, { type: saved.type }),
+        status: 'SUCCESS',
+        error: '',
+        attempt: 0,
+        stored: true
+      }))
+      this.editing = true
+      this.$nextTick(() => this.$refs.picker.focus())
+    },
+    cancelEdit() {
+      this.editing = false
+      this.draft = []
+      this.errors = []
+      this.$nextTick(() => this.$refs.replace.$el.focus())
+    },
+    async upload(entry) {
+      entry.status = 'UPLOADING'
+      entry.error = ''
+      entry.attempt += 1
+      try {
+        entry.url = await this.$store.dispatch('imahAingProgress/uploadFile', {
+          file: entry.file,
+          mock: this.mock,
+          attempt: entry.attempt
+        })
+        entry.status = 'SUCCESS'
+      } catch (error) {
+        entry.status = 'ERROR'
+        entry.error = mapUploadError(error)
+      }
+    },
     openPicker() {
       this.$refs.picker.querySelector('input').click()
     },
@@ -206,7 +308,19 @@ export default {
         else accepted.push(file)
       }
       if (accepted.length) {
-        this.draft = this.isSingle ? accepted.slice(0, 1) : [...this.draft, ...accepted]
+        const entries = (this.isSingle ? accepted.slice(0, 1) : accepted).map((file) => ({
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          url: '',
+          file,
+          status: 'UPLOADING',
+          error: '',
+          attempt: 0,
+          stored: false
+        }))
+        this.draft = this.isSingle ? entries : [...this.draft, ...entries]
+        entries.forEach(this.upload)
       }
       this.busy = false
     },
@@ -216,22 +330,24 @@ export default {
       this.errors = []
       this.$refs.picker.focus()
     },
-    // Tombol hapus di Base hanya berisi ikon tanpa nama aksesibel
-    labelDeleteButtons() {
-      this.$el
-        .querySelectorAll?.('[data-cy$="__button-delete"]')
-        .forEach((button, i) => button.setAttribute('aria-label', `Hapus ${this.draft[i]?.name}`))
+    // Tombol hapus dan coba lagi di Base hanya berisi ikon tanpa nama aksesibel
+    labelEntryButtons() {
+      this.$el.querySelectorAll?.('[data-draft]').forEach((row, i) => {
+        const name = this.draft[i]?.name
+        row.querySelector('[data-cy$="__button-delete"]')?.setAttribute('aria-label', `Hapus ${name}`)
+        row.querySelector('[data-cy$="__button-retry"]')?.setAttribute('aria-label', `Coba unggah lagi ${name}`)
+      })
     },
     fileKey(file) {
       if (!this.keys.has(file)) this.keys.set(file, ++this.lastKey)
       return this.keys.get(file)
     },
-    // Preview draft; URL file tersimpan dikelola store
-    previewUrl(file) {
+    previewUrl(entry) {
       // Base jatuh ke gambar default yang tidak ada di repo untuk PDF
-      if (this.isPdf(file)) return '/icon/file-pdf.svg'
-      if (!this.urls.has(file)) this.urls.set(file, URL.createObjectURL(file))
-      return this.urls.get(file)
+      if (this.isPdf(entry)) return '/icon/file-pdf.svg'
+      if (entry.stored) return entry.url || '/icon/file-image.svg'
+      if (!this.urls.has(entry.file)) this.urls.set(entry.file, URL.createObjectURL(entry.file))
+      return this.urls.get(entry.file)
     },
     isPdf(file) {
       return file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')

@@ -11,9 +11,8 @@ export const isImahAingMockBypass = (route) =>
   IMAH_AING_MOCK_PATHS.includes(String(route?.path || '').replace(/\/$/, '')) &&
   isImahAingMock(route.query)
 
-// `File` kosong (syarat prop BaseDropzoneUploadProgress); gambarnya ikon statis lewat `url`
-const mockFile = (name) =>
-  Object.assign(new File([], name, { type: 'image/png' }), { url: '/icon/file-image.svg' })
+// Gambarnya ikon statis lewat `url`
+const mockFile = (name) => ({ name, type: 'image/png', size: 0, url: '/icon/file-image.svg' })
 
 const mockPhotos = (stage) =>
   [1, 2, 3].map((n) => mockFile(`contoh-tahap-${stage}-foto-${n}.png`))
@@ -21,6 +20,7 @@ const mockPhotos = (stage) =>
 // `savedSteps` = jumlah tahap tersimpan berurutan, mulai dari Bukti Transfer
 const mockItem = (no, scenario, statusId, savedSteps) => ({
   id: `IA-CONTOH-000${no}`,
+  complaint_id: `IA-CONTOH-000${no}`,
   user_name: `Data Contoh ${no} (${scenario})`,
   created_at: '2026-11-26T00:00:00+07:00',
   latest_complaint_status: { id: statusId },

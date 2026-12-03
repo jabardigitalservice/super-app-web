@@ -12,7 +12,7 @@
 
         <template v-if="item && saved">
           <ImahAingMockBanner class="mx-4 mt-4 md:mx-7" />
-          <ImahAingProgress :key="item.id" :item="item" :saved="saved" @back="backToHistory" />
+          <ImahAingProgress :key="item.id" :item="item" :saved="saved" :mock="isMock" @back="backToHistory" />
         </template>
       </div>
     </div>

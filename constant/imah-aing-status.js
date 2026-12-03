@@ -201,11 +201,21 @@ export const isProgressStepUnlocked = (saved, step) =>
   !!IMAH_AING_PROGRESS_STEPS[step] &&
   IMAH_AING_PROGRESS_STEPS.slice(0, step).every((_, i) => isProgressStepFilled(saved?.[i], i))
 
-/** Simpan sekali saja: tahap terbuka, belum tersimpan, dan jumlah file memenuhi. */
+/** Draft berbeda dari data tersimpan (ada berkas ditambah, dibuang, atau diganti). */
+const isProgressDraftChanged = (saved = [], files = []) =>
+  saved.length !== files.length ||
+  files.some((file, i) => file.url !== saved[i].url || file.name !== saved[i].name)
+
+/**
+ * Boleh simpan (baru atau ganti): tahap terbuka, jumlah memenuhi, semua berkas selesai
+ * diunggah, dan berbeda dari yang tersimpan.
+ * @param {Array<{ name: string, url: string, status?: string }>} files - tanpa `status` = sudah terunggah
+ */
 export const canSaveProgressStep = (saved, step, files) =>
   isProgressStepUnlocked(saved, step) &&
-  !isProgressStepFilled(saved?.[step], step) &&
-  isProgressStepFilled(files, step)
+  isProgressStepFilled(files, step) &&
+  files.every((file) => !!file.url && (!file.status || file.status === 'SUCCESS')) &&
+  isProgressDraftChanged(saved[step], files)
 
 /** Tahap pertama yang belum tersimpan; semua tersimpan → tahap terakhir. */
 export const getFirstOpenProgressStep = (saved) => {

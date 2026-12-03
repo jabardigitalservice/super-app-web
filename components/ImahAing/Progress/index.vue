@@ -24,7 +24,8 @@
       <div class="rounded-lg border border-gray-300 p-4 dark:border-dark-emphasis-medium">
         <ImahAingProgressStepPanel
           :step="0"
-          :saved="saved[0]"
+          :all-saved="saved"
+          :mock="mock"
           @request-save="openConfirm(0, $event)"
         />
       </div>
@@ -84,7 +85,8 @@
           <ImahAingProgressStepPanel
             v-if="tab.unlocked"
             :step="tab.step"
-            :saved="saved[tab.step]"
+            :all-saved="saved"
+            :mock="mock"
             @request-save="openConfirm(tab.step, $event)"
           />
         </div>
@@ -152,6 +154,11 @@ export default {
     saved: {
       type: Array,
       required: true
+    },
+    /** Mode data contoh; selain itu tidak ada yang boleh disimpan */
+    mock: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -165,9 +172,12 @@ export default {
   computed: {
     infoRows() {
       return [
-        { label: 'Status', badge: getImahAingStatus(getImahAingStatusKey(this.item)) },
+        {
+          label: 'Status',
+          badge: getImahAingStatus(getImahAingStatusKey(this.item), this.item.latest_complaint_status?.name)
+        },
         { label: 'ID Usulan', value: getImahAingDisplayId(this.item) },
-        { label: 'Nama Lengkap', value: this.item.user_name }
+        { label: 'Nama Lengkap', value: this.item.user_name || this.item.name }
       ]
     },
     tabs() {
@@ -191,17 +201,19 @@ export default {
     confirmText() {
       const step = this.pending?.step
       if (step === undefined) return { title: '', description: '' }
+      const replace = isProgressStepFilled(this.saved[step], step)
+        ? ' Berkas yang tersimpan sebelumnya akan diganti.'
+        : ''
       if (step === 0) {
         return {
           title: 'Simpan Bukti Transfer',
-          description:
-            'Apakah Anda yakin ingin menyimpan bukti transfer ini? Setelah disimpan, file tidak bisa diubah atau dihapus.'
+          description: `Apakah Anda yakin ingin menyimpan bukti transfer ini?${replace}`
         }
       }
       const { label, percent } = IMAH_AING_PROGRESS_STEPS[step]
       return {
         title: 'Simpan Progres',
-        description: `Apakah Anda yakin ingin menyimpan progres ${label} (${percent})? Setelah disimpan, foto tidak bisa diubah atau dihapus.`
+        description: `Apakah Anda yakin ingin menyimpan progres ${label} (${percent})?${replace}`
       }
     }
   },
@@ -242,11 +254,12 @@ export default {
       if (this.pending && event.key === 'Escape') this.closeConfirm()
     },
     async confirmSave() {
-      if (!this.pending) return
+      // Tanpa PUT tidak boleh ada status "tersimpan" untuk data asli
+      if (!this.pending || !this.mock) return
       const { step, files } = this.pending
       this.closeConfirm()
       const ok = await this.$store.dispatch('imahAingProgress/saveStep', {
-        id: this.item.id,
+        id: this.item.complaint_id,
         step,
         files
       })
