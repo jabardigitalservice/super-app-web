@@ -288,9 +288,14 @@ export default {
       )
     },
 
-    // Hanya mode data contoh sampai API progres ada
+    // Endpoint realisasi mengenali `complaint_id`, bukan `item.id` (baris verifikasi)
     canUpdateProgress(item) {
-      return this.isMock && this.isSelfItem(item) && canUpdateProgressStatus(getImahAingStatusKey(item))
+      return (
+        !!item.complaint_id &&
+        this.isSelfItem(item) &&
+        (this.isMock || isImahAingOwnerItem(item, this.metaPayload)) &&
+        canUpdateProgressStatus(getImahAingStatusKey(item))
+      )
     },
 
     updateProgress(item) {
@@ -298,7 +303,7 @@ export default {
         path: '/imah-aing/progress',
         query: {
           ...this.$route.query,
-          id: item.id,
+          id: item.complaint_id,
         },
       })
     },

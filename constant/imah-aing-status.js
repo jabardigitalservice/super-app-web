@@ -236,3 +236,31 @@ export const getProgressFileError = (file, step) => {
   }
   return ''
 }
+
+// `file_url` datang dari server dan dipakai sebagai href: hanya http(s)
+const toProgressFile = (file) => ({
+  name: file.file_name || '',
+  type: file.mime_type || '',
+  size: file.file_size || 0,
+  url: /^https?:\/\//i.test(file.file_url || '') ? file.file_url : ''
+})
+
+/** `aid_realization` BE → data tersimpan per langkah `[buktiTransfer, tahap1, tahap2, tahap3]`. */
+export const getProgressFromAidRealization = (realization) => [
+  realization?.transfer_proof ? [toProgressFile(realization.transfer_proof)] : [],
+  ...[1, 2, 3].map((stage) => {
+    const found = realization?.stages?.find((s) => s.stage === stage && s.is_latest !== false)
+    return (found?.photos || []).map(toProgressFile)
+  })
+]
+
+/**
+ * Detail usulan (phase verification) tidak mengirim `latest_complaint_status`, jadi status
+ * progres diturunkan dari `aid_realization` mengikuti transisi BE.
+ */
+export const getAidRealizationStatusKey = (realization = {}) => {
+  if (realization.current_stage >= 3 && !realization.has_pending_revision) return 'finished'
+  if (realization.current_stage >= 1) return 'rutilahu_repair_process'
+  if (realization.delivery_status === 'received') return 'aid_received'
+  return realization.determination_status_id || ''
+}
