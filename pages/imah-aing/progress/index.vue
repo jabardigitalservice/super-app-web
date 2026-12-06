@@ -24,14 +24,13 @@
           </div>
         </div>
 
-        <template v-else-if="shownItem && saved">
-          <ImahAingMockBanner v-if="isMock" class="mx-4 mt-4 md:mx-7" />
+        <template v-else-if="detail && saved">
           <ImahAingProgress
-            :key="shownItem.complaint_id"
-            :item="shownItem"
+            :key="detail.complaint_id"
+            :item="detail"
             :saved="saved"
-            :mock="isMock"
             @back="backToHistory"
+            @update-realization="onUpdateRealization"
           />
         </template>
       </div>
@@ -43,13 +42,11 @@
 import { mapActions, mapMutations, mapState } from 'vuex'
 import { decryptMetaQueryParam } from '~/utils/decode-meta'
 import {
-  getImahAingStatusKey,
   canUpdateProgressStatus,
   getProgressFromAidRealization,
   getAidRealizationStatusKey
 } from '~/constant/imah-aing-status'
 import { isImahAingSelfItem, isImahAingOwnerItem } from '~/constant/imah-aing-sanggah'
-import { isImahAingMock, IMAH_AING_MOCK_ITEMS } from '~/constant/imah-aing-mock-data'
 
 export default {
   name: 'ImahAingProgressPage',
@@ -64,49 +61,15 @@ export default {
   },
   computed: {
     ...mapState('imahAingHistory', ['authToken', 'metaPayload']),
-    ...mapState('imahAingProgress', ['records']),
-    isMock() {
-      return isImahAingMock(this.$route.query)
-    },
     complaintId() {
       const { id } = this.$route.query
       return Array.isArray(id) ? id[0] : id
     },
-    mockItem() {
-      if (!this.isMock) return null
-      const found = IMAH_AING_MOCK_ITEMS.find((item) => item.complaint_id === this.complaintId)
-      return found && canUpdateProgressStatus(getImahAingStatusKey(found)) ? found : null
-    },
-    shownItem() {
-      return this.isMock ? this.mockItem : this.detail
-    },
     saved() {
-      if (!this.shownItem) return null
-      return this.isMock
-        ? this.records[this.mockItem.complaint_id]
-        : getProgressFromAidRealization(this.detail.aid_realization)
-    }
-  },
-  watch: {
-    // Sama dengan halaman riwayat: ganti mode tanpa remount → muat ulang penuh
-    isMock() {
-      window.location.reload()
+      return this.detail ? getProgressFromAidRealization(this.detail.aid_realization) : null
     }
   },
   async mounted() {
-    if (this.isMock) {
-      // Id tidak dikenal atau status tidak memenuhi → riwayat
-      if (!this.mockItem) {
-        this.backToHistory(true)
-        return
-      }
-      this.INIT_RECORD({ id: this.mockItem.complaint_id, steps: this.mockItem.progress })
-      return
-    }
-
-    this.RESET_STATE()
-    this.isLoading = true
-
     const { meta } = this.$route.query
     const metaStr = Array.isArray(meta) ? meta[0] : meta
     const decoded = metaStr
@@ -124,7 +87,6 @@ export default {
   methods: {
     ...mapActions('imahAingHistory', ['fetchDetail', 'setAuthToken']),
     ...mapMutations('imahAingHistory', ['SET_META_PAYLOAD']),
-    ...mapMutations('imahAingProgress', ['INIT_RECORD', 'RESET_STATE']),
 
     async loadItem() {
       if (!this.complaintId) {
@@ -178,6 +140,16 @@ export default {
           error?.response?.data?.message || error.message || 'Gagal memuat data usulan'
       } finally {
         this.isLoading = false
+      }
+    },
+
+    onUpdateRealization(realization) {
+      if (!this.detail) return
+      const statusKey = getAidRealizationStatusKey(realization)
+      this.detail = {
+        ...this.detail,
+        aid_realization: realization,
+        latest_complaint_status: { id: statusKey }
       }
     },
 

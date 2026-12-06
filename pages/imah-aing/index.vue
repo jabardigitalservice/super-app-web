@@ -13,7 +13,6 @@
         <hr class="mt-4 md:mt-5 dark:border-dark-emphasis-medium" />
 
         <div class="px-4 py-4 md:px-7 md:py-5">
-          <ImahAingMockBanner v-if="isMock" class="mb-4" />
 
           <!-- Add new submission -->
           <div class="flex justify-end mb-4">
@@ -50,7 +49,7 @@
             />
 
             <!-- Load more -->
-            <div v-if="!isMock && hasMore" class="text-center py-4">
+            <div v-if="hasMore" class="text-center py-4">
               <Button
                 variant="secondary"
                 :loading="status === 'LOADING'"
@@ -66,7 +65,7 @@
 
     <!-- Floating bottom bar — mobile full-width, desktop centered -->
     <div
-      v-if="!isMock && selectedIds.length > 0"
+      v-if="selectedIds.length > 0"
       class="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] z-10 dark:bg-dark-emphasis-low dark:border-dark-emphasis-medium md:max-w-[650px] md:mx-auto md:left-1/2 md:-translate-x-1/2 md:rounded-t-xl md:border md:border-b-0 md:shadow-lg"
     >
       <Button
@@ -81,7 +80,6 @@
 
     <!-- Preview Modal -->
     <ImahAingHistoryPreviewModal
-      v-if="!isMock"
       :open="previewOpen"
       :item="previewItem"
       :is-self-item="previewItem ? isSelfItem(previewItem) : true"
@@ -123,7 +121,7 @@
 import { mapState, mapActions, mapMutations } from 'vuex'
 import { decryptMetaQueryParam } from '~/utils/decode-meta'
 import { getImahAingStatusKey, canSanggahStatus, canUpdateProgressStatus } from '~/constant/imah-aing-status'
-import { isImahAingMock, IMAH_AING_MOCK_ITEMS } from '~/constant/imah-aing-mock-data'
+
 import { isImahAingSelfItem, isImahAingOwnerItem, canAppealItem } from '~/constant/imah-aing-sanggah'
 
 const EDIT_INFO_TEXT =
@@ -144,15 +142,11 @@ export default {
   },
   computed: {
     ...mapState('imahAingHistory', ['items', 'selectedIds', 'pagination', 'status', 'errorMessage', 'authToken', 'metaPayload']),
-    isMock() {
-      return isImahAingMock(this.$route.query)
-    },
-    // Data contoh tidak pernah masuk store riwayat, jadi tidak bisa tercampur data asli
     listItems() {
-      return this.isMock ? IMAH_AING_MOCK_ITEMS : this.items
+      return this.items
     },
     isLoading() {
-      return !this.isMock && this.status === 'LOADING' && this.pagination.page === 1
+      return this.status === 'LOADING' && this.pagination.page === 1
     },
     isCancelling() {
       return this.status === 'CANCELLING'
@@ -166,7 +160,6 @@ export default {
     // Warga hanya boleh mengajukan usulan baru ketika seluruh usulannya sudah
     // dibatalkan. Semua guard di bawah fail-closed: saat ragu, tombol disembunyikan.
     canAddUsulan() {
-      if (this.isMock) return false
       if (!this.isWarga) return true
       // Status transisi (IDLE / LOADING / ERROR / CANCELLING) belum bisa dipercaya.
       if (this.status !== 'SUCCESS') return false
@@ -177,17 +170,7 @@ export default {
       return this.items.every((item) => getImahAingStatusKey(item) === 'canceled')
     }
   },
-  watch: {
-    // Ganti mode tanpa remount → muat ulang penuh: guard jalan lagi, state kedua mode tidak tercampur
-    isMock() {
-      window.location.reload()
-    }
-  },
   async mounted() {
-    // Mode data contoh: tanpa meta, token, maupun request API
-    if (this.isMock) return
-    this.$store.commit('imahAingProgress/RESET_STATE')
-
     // Dekripsi meta query param (async — Web Crypto). Sebelumnya di created(),
     // dipindah ke sini karena decrypt tidak bisa di-await di created().
     const { meta } = this.$route.query
@@ -244,7 +227,6 @@ export default {
 
     openPreview(item) {
       // Preview memanggil API detail
-      if (this.isMock) return
       this.previewItem = item
       this.previewOpen = true
     },
@@ -268,19 +250,17 @@ export default {
     },
 
     isSelfItem(item) {
-      // Mode data contoh tidak punya identitas: semua data dianggap milik sendiri
-      return this.isMock || isImahAingSelfItem(item, this.metaPayload)
+      return isImahAingSelfItem(item, this.metaPayload)
     },
 
     canEdit(item) {
       const EDITABLE_STATUSES = ['unverified', 'rejected_appeal']
       const statusId = getImahAingStatusKey(item)
-      return !this.isMock && this.isSelfItem(item) && EDITABLE_STATUSES.includes(statusId)
+      return this.isSelfItem(item) && EDITABLE_STATUSES.includes(statusId)
     },
 
     canSanggah(item) {
       return (
-        !this.isMock &&
         this.isSelfItem(item) &&
         isImahAingOwnerItem(item, this.metaPayload) &&
         canSanggahStatus(getImahAingStatusKey(item)) &&
@@ -293,7 +273,7 @@ export default {
       return (
         !!item.complaint_id &&
         this.isSelfItem(item) &&
-        (this.isMock || isImahAingOwnerItem(item, this.metaPayload)) &&
+        isImahAingOwnerItem(item, this.metaPayload) &&
         canUpdateProgressStatus(getImahAingStatusKey(item))
       )
     },

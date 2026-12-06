@@ -25,7 +25,6 @@
         <ImahAingProgressStepPanel
           :step="0"
           :all-saved="saved"
-          :mock="mock"
           @request-save="openConfirm(0, $event)"
         />
       </div>
@@ -86,7 +85,6 @@
             v-if="tab.unlocked"
             :step="tab.step"
             :all-saved="saved"
-            :mock="mock"
             @request-save="openConfirm(tab.step, $event)"
           />
         </div>
@@ -154,11 +152,6 @@ export default {
     saved: {
       type: Array,
       required: true
-    },
-    /** Mode data contoh; selain itu tidak ada yang boleh disimpan */
-    mock: {
-      type: Boolean,
-      default: false
     }
   },
   data() {
@@ -254,16 +247,39 @@ export default {
       if (this.pending && event.key === 'Escape') this.closeConfirm()
     },
     async confirmSave() {
-      // Tanpa PUT tidak boleh ada status "tersimpan" untuk data asli
-      if (!this.pending || !this.mock) return
+      if (!this.pending) return
       const { step, files } = this.pending
       this.closeConfirm()
-      const ok = await this.$store.dispatch('imahAingProgress/saveStep', {
-        id: this.item.complaint_id,
-        step,
-        files
-      })
-      if (!ok) return
+
+      // Simpan ke BE via store action
+      let realization
+      try {
+        if (step === 0) {
+          realization = await this.$store.dispatch('imahAingProgress/saveTransferProof', {
+            complaintId: this.item.complaint_id,
+            file: files[0]
+          })
+        } else {
+          realization = await this.$store.dispatch('imahAingProgress/saveProgressStage', {
+            complaintId: this.item.complaint_id,
+            stage: step,
+            photos: files
+          })
+        }
+      } catch (error) {
+        if (error.isSessionExpired) {
+          this.showToast('Sesi Anda telah berakhir. Silakan buka halaman ini kembali dari Sapawarga.')
+          return
+        }
+        this.showToast(error.message || 'Gagal menyimpan')
+        return
+      }
+
+      // Perbarui detail dengan aid_realization terbaru dari respons
+      if (realization) {
+        this.$emit('update-realization', realization)
+      }
+
       // Tombol Simpan hilang setelah tersimpan: pindahkan fokus ke tab aktif
       this.$nextTick(() =>
         this.$el.querySelector(`#progress-tab-${this.active}`)?.focus({ preventScroll: true })

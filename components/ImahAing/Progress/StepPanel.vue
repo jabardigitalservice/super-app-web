@@ -120,9 +120,6 @@
         </li>
       </ul>
 
-      <p v-if="!mock" class="font-lato text-[13px] text-gray-600 dark:text-dark-text-medium">
-        Penyimpanan ke server belum tersedia, berkas yang dipilih belum tersimpan.
-      </p>
 
       <div class="mt-2 grid grid-cols-1 gap-2 md:flex md:justify-end">
         <Button
@@ -161,7 +158,6 @@ import {
 } from '~/constant/imah-aing-status'
 
 export default {
-  name: 'ImahAingProgressStepPanel',
   props: {
     step: {
       type: Number,
@@ -171,11 +167,6 @@ export default {
     allSaved: {
       type: Array,
       required: true
-    },
-    /** Mode data contoh: unggahan tiruan dan Simpan ke memori */
-    mock: {
-      type: Boolean,
-      default: false
     }
   },
   data() {
@@ -206,9 +197,8 @@ export default {
     showSaved() {
       return this.isSaved && !this.editing
     },
-    // shortcut: data asli belum bisa disimpan sampai PUT realisasi tersambung (#256 T7)
     canSave() {
-      return this.mock && !this.busy && canSaveProgressStep(this.allSaved, this.step, this.draft)
+      return !this.busy && canSaveProgressStep(this.allSaved, this.step, this.draft)
     },
     statusText() {
       if (this.showSaved) return 'Tersimpan'
@@ -265,11 +255,7 @@ export default {
       entry.error = ''
       entry.attempt += 1
       try {
-        entry.url = await this.$store.dispatch('imahAingProgress/uploadFile', {
-          file: entry.file,
-          mock: this.mock,
-          attempt: entry.attempt
-        })
+        entry.url = await this.$store.dispatch('imahAingProgress/uploadFile', entry.file)
         entry.status = 'SUCCESS'
       } catch (error) {
         entry.status = 'ERROR'

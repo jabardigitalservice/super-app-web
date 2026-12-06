@@ -1,50 +1,46 @@
-import { canSaveProgressStep } from '~/constant/imah-aing-status'
 import { UPLOAD_TIMEOUT_MS } from '~/constant/upload'
-import delay from '~/utils/delay'
 
-const MOCK_UPLOAD_DELAY_MS = 1500
+// Upload per berkas dan submit realisasi (bukti transfer + Tahap 1-3) ke BE.
+export const state = () => ({})
 
-// Data tersimpan Update Progress mode data contoh per ID usulan, hanya di memori (hilang saat reload).
-// shortcut: data asli dibaca dari `aid_realization` dan belum bisa disimpan; PUT menyusul (#256 T7).
-export const state = () => ({
-  /** { [complaintId]: [filesBuktiTransfer, filesTahap1, filesTahap2, filesTahap3] } */
-  records: {},
-})
+export const mutations = {}
 
-export const mutations = {
-  INIT_RECORD(state, { id, steps }) {
-    if (!state.records[id]) {
-      state.records = { ...state.records, [id]: steps.map((files) => [...files]) }
-    }
-  },
-  SET_STEP(state, { id, step, files }) {
-    const stored = files.map(({ name, type, size, url }) => ({ name, type, size, url }))
-    const next = state.records[id].map((saved, i) => (i === step ? stored : saved))
-    state.records = { ...state.records, [id]: next }
-  },
-  RESET_STATE(state) {
-    Object.values(state.records)
-      .flat(2)
-      .filter((file) => file.url?.startsWith('blob:'))
-      .forEach((file) => URL.revokeObjectURL(file.url))
-    state.records = {}
-  },
+const isUnauthorizedError = (error) =>
+  error?.response?.status === 401 ||
+  (error?.response?.status === 403 && /unauthorized|token/i.test(error?.response?.data?.message || ''))
+
+/**
+ * Map BE error 400/403/404/422 to user message.
+ * @param {object} error - axios error
+ * @returns {string} pesan user
+ */
+function mapRealizationError(error) {
+  if (!error?.response) return error?.message || 'Gagal menyimpan ke server'
+  const status = error.response.status
+  const data = error.response.data
+  const message = data?.message || ''
+
+  if (status === 403) {
+    if (/not allowed|pemilik/i.test(message)) return 'Anda tidak diizinkan mengubah usulan ini'
+    return 'Akses ditolak'
+  }
+  if (status === 404) return 'Usulan tidak ditemukan'
+  if (status === 422) {
+    // validasi field: ambil detail pertama
+    const detail = data?.errors?.[0]?.message || message
+    return detail || 'Data tidak valid'
+  }
+  if (status === 400) return message || 'Permintaan tidak valid'
+  return message || 'Gagal menyimpan ke server'
 }
 
 export const actions = {
   /**
-   * Unggah satu berkas, kembalikan URL-nya. Mode data contoh tidak mengirim apa pun:
-   * berkas yang namanya mengandung "gagal" gagal pada percobaan pertama.
+   * Upload satu berkas ke /file/upload.
+   * @returns {string} URL file dari server
+   * @throws {Error} bila gagal
    */
-  async uploadFile({ dispatch }, { file, mock, attempt }) {
-    if (mock) {
-      await delay(MOCK_UPLOAD_DELAY_MS)
-      if (attempt === 1 && /gagal/i.test(file.name)) {
-        throw new Error('Simulasi upload gagal. Tekan tombol coba lagi.')
-      }
-      return URL.createObjectURL(file)
-    }
-
+  async uploadFile({ dispatch }, file) {
     const data = await dispatch('imahAingForm/convertFileToBase64', file, { root: true })
     const response = await this.$gatewayPartnerAPI.post('/file/upload', {
       name: file.name,
@@ -58,14 +54,77 @@ export const actions = {
     return `${this.$config.urlFile}/${path}`
   },
 
-  /** @returns {boolean} false bila urutan dilanggar, berkas belum siap, atau tidak ada perubahan */
-  saveStep({ state, commit }, { id, step, files }) {
-    const saved = state.records[id]
-    if (!saved || !canSaveProgressStep(saved, step, files)) {
-      return false
+  /**
+   * Simpan Bukti Transfer (step 0) ke BE.
+   * @param {object} payload - { complaintId, file: { name, url, type, size } }
+   * @returns {object} aid_realization dari respons BE
+   * @throws {Error} bila gagal (401 → 'SESSION_EXPIRED', lainnya pesan error)
+   */
+  async saveTransferProof({ rootState }, { complaintId, file }) {
+    const metaToken = rootState.imahAingHistory.metaPayload?.token || ''
+    const payload = {
+      file_name: file.name,
+      file_url: file.url,
+      mime_type: file.type || undefined,
+      file_size: file.size > 0 ? file.size : undefined,
     }
-    commit('SET_STEP', { id, step, files })
-    return true
+
+    try {
+      const response = await this.$gatewayPartnerMainAPI.put(
+        `/aduan/complaint-batches/complaints/${complaintId}/realization/transfer-proof`,
+        payload,
+        { headers: metaToken ? { Authorization: `Bearer ${metaToken}` } : {} }
+      )
+      return response.data?.data
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        const sessionError = new Error('SESSION_EXPIRED')
+        sessionError.isSessionExpired = true
+        throw sessionError
+      }
+      const userMessage = mapRealizationError(error)
+      const mappedError = new Error(userMessage)
+      mappedError.originalError = error
+      throw mappedError
+    }
+  },
+
+  /**
+   * Simpan Tahap 1/2/3 (step 1-3) ke BE.
+   * @param {object} payload - { complaintId, stage: 1|2|3, photos: [{ name, url, type, size }] }
+   * @returns {object} aid_realization dari respons BE
+   * @throws {Error} bila gagal (401 → 'SESSION_EXPIRED', lainnya pesan error)
+   */
+  async saveProgressStage({ rootState }, { complaintId, stage, photos }) {
+    const metaToken = rootState.imahAingHistory.metaPayload?.token || ''
+    const payload = {
+      stage,
+      photos: photos.map((p) => ({
+        file_name: p.name,
+        file_url: p.url,
+        mime_type: p.type || undefined,
+        file_size: p.size > 0 ? p.size : undefined,
+      })),
+    }
+
+    try {
+      const response = await this.$gatewayPartnerMainAPI.put(
+        `/aduan/complaint-batches/complaints/${complaintId}/realization/progress`,
+        payload,
+        { headers: metaToken ? { Authorization: `Bearer ${metaToken}` } : {} }
+      )
+      return response.data?.data
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        const sessionError = new Error('SESSION_EXPIRED')
+        sessionError.isSessionExpired = true
+        throw sessionError
+      }
+      const userMessage = mapRealizationError(error)
+      const mappedError = new Error(userMessage)
+      mappedError.originalError = error
+      throw mappedError
+    }
   },
 }
 
