@@ -276,9 +276,11 @@ export default {
       }
 
       // Perbarui detail dengan aid_realization terbaru dari respons
-      if (realization) {
-        this.$emit('update-realization', realization)
+      if (!realization) {
+        this.showToast('Gagal membaca data realisasi terbaru dari server')
+        return
       }
+      this.$emit('update-realization', realization)
 
       // Tombol Simpan hilang setelah tersimpan: pindahkan fokus ke tab aktif
       this.$nextTick(() =>
