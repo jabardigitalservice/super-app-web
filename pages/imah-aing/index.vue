@@ -13,6 +13,7 @@
         <hr class="mt-4 md:mt-5 dark:border-dark-emphasis-medium" />
 
         <div class="px-4 py-4 md:px-7 md:py-5">
+
           <!-- Add new submission -->
           <div class="flex justify-end mb-4">
             <Button v-if="canAddUsulan" variant="primary" @click="goToForm">
@@ -24,17 +25,18 @@
           <ImahAingHistorySkeleton v-if="isLoading" />
 
           <!-- Empty state -->
-          <ImahAingHistoryNoData v-else-if="!isLoading && items.length === 0" />
+          <ImahAingHistoryNoData v-else-if="!isLoading && listItems.length === 0" />
 
           <!-- List -->
           <div v-else class="flex flex-col gap-3 md:gap-4">
             <ImahAingHistoryListItem
-              v-for="item in items"
+              v-for="item in listItems"
               :key="item.id"
               :item="item"
               :selected="selectedIds.includes(item.id)"
               :can-edit="canEdit(item)"
               :can-sanggah="canSanggah(item)"
+              :can-update-progress="canUpdateProgress(item)"
               :is-self-item="isSelfItem(item)"
               :proposer-role="item.proposer?.role || ''"
               :proposer-name="item.proposer?.name || ''"
@@ -42,6 +44,7 @@
               @click="openPreview(item)"
               @edit="editUsulan(item)"
               @sanggah="sanggahUsulan(item)"
+              @update-progress="updateProgress(item)"
               @show-info="showEditInfo"
             />
 
@@ -117,7 +120,8 @@
 <script>
 import { mapState, mapActions, mapMutations } from 'vuex'
 import { decryptMetaQueryParam } from '~/utils/decode-meta'
-import { getImahAingStatusKey, canSanggahStatus } from '~/constant/imah-aing-status'
+import { getImahAingStatusKey, canSanggahStatus, canUpdateProgressStatus } from '~/constant/imah-aing-status'
+
 import { isImahAingSelfItem, isImahAingOwnerItem, canAppealItem } from '~/constant/imah-aing-sanggah'
 
 const EDIT_INFO_TEXT =
@@ -138,6 +142,9 @@ export default {
   },
   computed: {
     ...mapState('imahAingHistory', ['items', 'selectedIds', 'pagination', 'status', 'errorMessage', 'authToken', 'metaPayload']),
+    listItems() {
+      return this.items
+    },
     isLoading() {
       return this.status === 'LOADING' && this.pagination.page === 1
     },
@@ -219,6 +226,7 @@ export default {
     },
 
     openPreview(item) {
+      // Preview memanggil API detail
       this.previewItem = item
       this.previewOpen = true
     },
@@ -258,6 +266,26 @@ export default {
         canSanggahStatus(getImahAingStatusKey(item)) &&
         canAppealItem(item)
       )
+    },
+
+    // Endpoint realisasi mengenali `complaint_id`, bukan `item.id` (baris verifikasi)
+    canUpdateProgress(item) {
+      return (
+        !!item.complaint_id &&
+        this.isSelfItem(item) &&
+        isImahAingOwnerItem(item, this.metaPayload) &&
+        canUpdateProgressStatus(getImahAingStatusKey(item))
+      )
+    },
+
+    updateProgress(item) {
+      this.$router.push({
+        path: '/imah-aing/progress',
+        query: {
+          ...this.$route.query,
+          id: item.complaint_id,
+        },
+      })
     },
 
     sanggahUsulan(item) {

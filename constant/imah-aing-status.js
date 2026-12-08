@@ -28,6 +28,7 @@ export const IMAH_AING_STATUS = {
   // coordination (akhir)
   rutilahu_repair_process: { id: 'rutilahu_repair_process', phase: 'coordination', name: 'Proses Perbaikan Rutilahu', color: 'light-blue', hex: '#1E88E5' },
   aid_received:            { id: 'aid_received',            phase: 'coordination', name: 'Telah Menerima Bantuan',    color: 'green',      hex: '#166534' },
+  finished:                { id: 'finished',                phase: 'coordination', name: 'Selesai',                   color: 'green',      hex: '#166534' },
 }
 
 /** Status yang boleh memicu tombol Ajukan Sanggah di Riwayat */
@@ -62,8 +63,8 @@ export const getImahAingStatus = (key, fallbackName) =>
 
 /**
  * 9 tahapan proses ImahAing untuk horizontal step flow di History (PreviewModal).
- * Tahap Verval Lapangan dan Penyerahan Bantuan belum punya status backend,
- * sehingga keduanya tetap tampil sebagai tahap visual sampai mapping tersedia.
+ * Tahap Verval Lapangan belum punya status backend, sehingga tetap tampil
+ * sebagai tahap visual sampai mapping tersedia.
  * `statuses` = daftar `complaint_status_id` yang memetakan ke step tsb.
  */
 export const IMAH_AING_STEP_FLOW = Object.freeze([
@@ -73,9 +74,9 @@ export const IMAH_AING_STEP_FLOW = Object.freeze([
   { id: 'aid_submission',         label: 'Pengajuan Calon Penerima Bantuan',    statuses: ['regency_aid_submission', 'provincial_aid_submission', 'central_aid_submission', 'other_aid_submission'] },
   { id: 'field_verification',     label: 'Verval Lapangan',                     statuses: [] },
   { id: 'aid_determination',      label: 'Penetapan Penerima Bantuan',          statuses: ['regency_aid_determination', 'provincial_aid_determination', 'central_aid_determination', 'other_aid_determination'] },
-  { id: 'aid_handover',           label: 'Penyerahan Bantuan',                  statuses: [] },
+  { id: 'aid_handover',           label: 'Penyerahan Bantuan',                  statuses: ['aid_received'] },
   { id: 'rutilahu_repair',        label: 'Pelaksanaan Perbaikan',               statuses: ['rutilahu_repair_process'] },
-  { id: 'aid_received',           label: 'Selesai',                             statuses: ['aid_received'] },
+  { id: 'finished',               label: 'Selesai',                             statuses: ['finished'] },
 ])
 
 /** Status yang bukan bagian jalur normal 9 step — step flow disembunyikan */
@@ -93,7 +94,7 @@ export const IMAH_AING_STEP_FLOW_HIDDEN_STATUSES = Object.freeze([
  *
  * - Status di IMAH_AING_STEP_FLOW_HIDDEN_STATUSES atau tidak dikenal → `{ hidden: true }`
  * - Selain itu: index sebelum step yang match = `completed`, step yang match = `active`,
- *   sisanya = `pending`. Kecuali `aid_received` (step terakhir) → semua step `completed`.
+ *   sisanya = `pending`. Kecuali `finished` (step terakhir) → semua step `completed`.
  */
 export const getImahAingStepFlow = (statusKey) => {
   if (!statusKey || IMAH_AING_STEP_FLOW_HIDDEN_STATUSES.includes(statusKey)) {
@@ -139,4 +140,127 @@ export function resolveImahAingSourceId(sourceId, role) {
   const fromRole = r === 'warga' ? 'sapawarga_warga' : IMAH_AING_APARAT_ROLES.includes(r) ? 'sapawarga' : ''
   if (fromRole && sid && sid !== fromRole) console.warn('[imah-aing] source_id query beda dari role, pakai role', { sid, r, fromRole }) // eslint-disable-line no-console
   return fromRole
+}
+
+// ---- Update Progress (#256): Bukti Transfer + Tahap 1–3 ----
+// Status pemicu, aturan file, dan minimal foto = default sementara, belum dikonfirmasi PO.
+
+export const PROGRESS_ELIGIBLE_STATUSES = Object.freeze([
+  'regency_aid_determination',
+  'provincial_aid_determination',
+  'central_aid_determination',
+  'other_aid_determination',
+  'rutilahu_repair_process',
+  'aid_received',
+  'finished',
+])
+
+export const canUpdateProgressStatus = (statusKey) =>
+  PROGRESS_ELIGIBLE_STATUSES.includes(statusKey)
+
+export const PROGRESS_FILE_MAX_SIZE = 5 * 1024 * 1024 // 5 MB
+
+const PROGRESS_TRANSFER_RULE = {
+  min: 1,
+  max: 1,
+  accept: 'image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf',
+  mime: ['image/jpeg', 'image/png', 'application/pdf'],
+  ext: /\.(jpe?g|png|pdf)$/i,
+  formatLabel: 'JPG, PNG, atau PDF',
+}
+
+const PROGRESS_PHOTO_RULE = {
+  min: 3,
+  max: Infinity,
+  accept: 'image/jpeg,image/png,.jpg,.jpeg,.png',
+  mime: ['image/jpeg', 'image/png'],
+  ext: /\.(jpe?g|png)$/i,
+  formatLabel: 'JPG atau PNG',
+}
+
+/** Urutan array = urutan upload dan urutan tab. */
+export const IMAH_AING_PROGRESS_STEPS = Object.freeze([
+  { ...PROGRESS_TRANSFER_RULE, label: 'Bukti Transfer', percent: '' },
+  { ...PROGRESS_PHOTO_RULE, label: 'Tahap 1', percent: '0%' },
+  { ...PROGRESS_PHOTO_RULE, label: 'Tahap 2', percent: '50%' },
+  { ...PROGRESS_PHOTO_RULE, label: 'Tahap 3', percent: '100%' },
+])
+
+/** Jumlah file memenuhi aturan tahap `step`. */
+export const isProgressStepFilled = (files, step) => {
+  const rule = IMAH_AING_PROGRESS_STEPS[step]
+  const count = files?.length || 0
+  return !!rule && count >= rule.min && count <= rule.max
+}
+
+/**
+ * Tahap terbuka hanya bila semua tahap sebelumnya sudah tersimpan.
+ * @param {Array<Array>} saved - data TERSIMPAN per tahap, bukan draft
+ */
+export const isProgressStepUnlocked = (saved, step) =>
+  !!IMAH_AING_PROGRESS_STEPS[step] &&
+  IMAH_AING_PROGRESS_STEPS.slice(0, step).every((_, i) => isProgressStepFilled(saved?.[i], i))
+
+/** Draft berbeda dari data tersimpan (ada berkas ditambah, dibuang, atau diganti). */
+const isProgressDraftChanged = (saved = [], files = []) =>
+  saved.length !== files.length ||
+  files.some((file, i) => file.url !== saved[i].url || file.name !== saved[i].name)
+
+/**
+ * Boleh simpan (baru atau ganti): tahap terbuka, jumlah memenuhi, semua berkas selesai
+ * diunggah, dan berbeda dari yang tersimpan.
+ * @param {Array<{ name: string, url: string, status?: string }>} files - tanpa `status` = sudah terunggah
+ */
+export const canSaveProgressStep = (saved, step, files) =>
+  isProgressStepUnlocked(saved, step) &&
+  isProgressStepFilled(files, step) &&
+  files.every((file) => !!file.url && (!file.status || file.status === 'SUCCESS')) &&
+  isProgressDraftChanged(saved[step], files)
+
+/** Tahap pertama yang belum tersimpan; semua tersimpan → tahap terakhir. */
+export const getFirstOpenProgressStep = (saved) => {
+  const index = IMAH_AING_PROGRESS_STEPS.findIndex((_, i) => !isProgressStepFilled(saved?.[i], i))
+  return index === -1 ? IMAH_AING_PROGRESS_STEPS.length - 1 : index
+}
+
+/** Pesan error tipe/ukuran file untuk tahap `step`; '' bila lolos. */
+export const getProgressFileError = (file, step) => {
+  const rule = IMAH_AING_PROGRESS_STEPS[step]
+  const type = (file.type || '').toLowerCase()
+  const allowed = type ? rule.mime.includes(type) : rule.ext.test(file.name || '')
+  if (!allowed) {
+    return `${file.name}: tipe file tidak didukung. Gunakan ${rule.formatLabel}.`
+  }
+  if (file.size > PROGRESS_FILE_MAX_SIZE) {
+    return `${file.name}: ukuran file melebihi batas 5 MB.`
+  }
+  return ''
+}
+
+// `file_url` datang dari server dan dipakai sebagai href: hanya http(s)
+const toProgressFile = (file) => ({
+  name: file.file_name || '',
+  type: file.mime_type || '',
+  size: file.file_size || 0,
+  url: /^https?:\/\//i.test(file.file_url || '') ? file.file_url : ''
+})
+
+/** `aid_realization` BE → data tersimpan per langkah `[buktiTransfer, tahap1, tahap2, tahap3]`. */
+export const getProgressFromAidRealization = (realization) => [
+  realization?.transfer_proof ? [toProgressFile(realization.transfer_proof)] : [],
+  ...[1, 2, 3].map((stage) => {
+    const found = realization?.stages?.find((s) => s.stage === stage && s.is_latest !== false)
+    return (found?.photos || []).map(toProgressFile)
+  })
+]
+
+/**
+ * Detail usulan (phase verification) tidak mengirim `latest_complaint_status`, jadi status
+ * progres diturunkan dari `aid_realization` mengikuti transisi BE.
+ */
+export const getAidRealizationStatusKey = (realization = {}) => {
+  if (realization.current_stage >= 3 && !realization.has_pending_revision) return 'finished'
+  if (realization.current_stage >= 1) return 'rutilahu_repair_process'
+  if (realization.delivery_status === 'received') return 'aid_received'
+  return realization.determination_status_id || ''
 }
