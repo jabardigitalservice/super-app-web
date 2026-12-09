@@ -71,6 +71,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import maplibreGL from '@maplibre/maplibre-gl-leaflet/leaflet-maplibre-gl.js'
 import { getMjtRoutes } from '~/utils/jalan-aing-map-search'
 
+const GEOJSON_SLOW_MS = 45000
 const BUS_REFRESH_INTERVAL = 10000
 const BUS_MAX_SMOOTH_DISTANCE = 750
 const BUS_STOP_MIN_ZOOM = 13
@@ -351,6 +352,7 @@ export default {
       layerGroups: {},
       geoJsonLayers: {},
       geoJsonData: {},
+      geoJsonFailed: {},
       loadingGeoJson: {},
       geoJsonErrorNotified: {},
       currentLocationMarker: null,
@@ -912,7 +914,16 @@ export default {
       const config = GIS_LAYERS[id]
 
       this.$set(this.loadingGeoJson, id, true)
+      this.$set(this.geoJsonFailed, id, false)
       this.$emit('loading-status', { [id]: true })
+      // Some GeoJSON endpoints are very slow. After a while flag the layer as
+      // unavailable so the UI stops saying "Memuat…" forever, but keep the
+      // download going: if it finishes, the data still shows up.
+      const timer = window.setTimeout(() => {
+        if (this.geoJsonData[id] || this.requestController.signal.aborted) return
+        this.$set(this.geoJsonFailed, id, true)
+        this.$emit('dataset-slow', id)
+      }, GEOJSON_SLOW_MS)
       try {
         const response = await fetch(config.geoJsonUrl, {
           signal: this.requestController.signal,
@@ -923,17 +934,20 @@ export default {
         if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features))
           throw new Error('Format GeoJSON tidak valid')
         this.$set(this.geoJsonData, id, data)
+        this.$set(this.geoJsonFailed, id, false)
         if (id === 'ruasJalan') this.buildRoadIndex(data)
         if (this.layerVisibility[id]) this.renderGeoJson(id)
         this.$emit('data-status', { [id]: true })
       } catch (error) {
         if (this.requestController.signal.aborted) return
+        this.$set(this.geoJsonFailed, id, true)
         if (!this.geoJsonErrorNotified[id]) {
           this.$set(this.geoJsonErrorNotified, id, true)
           this.$emit('notify', `Detail ${config.label} belum dapat dimuat`)
         }
         this.$emit('data-status', { [id]: false })
       } finally {
+        window.clearTimeout(timer)
         this.$set(this.loadingGeoJson, id, false)
         if (!this.requestController.signal.aborted)
           this.$emit('loading-status', { [id]: false })
@@ -1313,6 +1327,9 @@ export default {
     },
     datasetSnapshot(ids) {
       return Object.fromEntries(ids.map((id) => [id, this.geoJsonData[id]]))
+    },
+    datasetFailures(ids) {
+      return ids.filter((id) => this.geoJsonFailed[id] && !this.geoJsonData[id])
     },
     featureName(feature, id) {
       return GIS_LAYERS[id] ? this.featureLabel(feature, GIS_LAYERS[id]) : ''

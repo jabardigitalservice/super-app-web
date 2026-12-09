@@ -123,14 +123,17 @@
 
     <div
       class="ja-route-body"
-      :class="{ 'is-expanded': sheetExpanded, 'is-searching': activeField, 'is-picking': pickField }"
+      :class="{ 'is-expanded': sheetState === 'expanded', 'is-hidden': sheetState === 'hidden', 'is-searching': activeField, 'is-picking': pickField }"
       aria-live="polite"
     >
       <button
         type="button"
         class="ja-route-handle"
-        :aria-label="sheetExpanded ? 'Perkecil panel rute' : 'Perbesar panel rute'"
-        @click="sheetExpanded = !sheetExpanded"
+        :aria-label="sheetState === 'hidden' ? 'Tampilkan panel rute' : 'Sembunyikan panel rute'"
+        :aria-expanded="String(sheetState !== 'hidden')"
+        @click="toggleSheet"
+        @touchstart.passive="onHandleTouchStart"
+        @touchend="onHandleTouchEnd"
       />
 
       <p v-if="pickField" class="ja-route-status">
@@ -331,6 +334,10 @@
             <span class="ja-route-progress" aria-hidden="true" />
             Memuat {{ insightsPendingLabel }}…
           </p>
+          <p v-if="insightsUnavailableLabel" class="ja-route-muted ja-route-unavailable">
+            Data {{ insightsUnavailableLabel }} belum dapat dimuat (server lambat). Hasil muncul otomatis bila selesai.
+            <button type="button" @click="$emit('retry-insights')">Coba lagi</button>
+          </p>
 
           <div v-if="insights && insights.roads" class="ja-route-group">
             <h4>Jalan Provinsi ({{ insights.roads.length }} ruas)</h4>
@@ -470,7 +477,10 @@ export default {
       searchTimer: null,
       controller: null,
       stepsOpen: false,
-      sheetExpanded: false,
+      // Mobile bottom sheet: 'default' | 'expanded' | 'hidden'.
+      sheetState: 'default',
+      handleTouchY: null,
+      handleSwiped: false,
       quickTargets: [
         { id: 'halte', label: 'Halte Bus MJT', detail: 'Data koridor MJT' },
         { id: 'rumahSakit', label: 'Rumah Sakit', detail: 'Data Dinas Kesehatan' },
@@ -526,6 +536,12 @@ export default {
     insights() {
       return this.journey.car.insights
     },
+    insightsUnavailableLabel() {
+      return (this.insights?.unavailable || [])
+        .map((id) => LAYER_NAMES[id])
+        .filter(Boolean)
+        .join(', ')
+    },
     insightsPendingLabel() {
       const pending = this.insights?.pending || []
       return pending
@@ -576,6 +592,8 @@ export default {
       if (!parts.length)
         return insights.pending.length
           ? 'Memeriksa kondisi rute…'
+          : insights.unavailable?.length
+          ? 'Sebagian data kondisi rute belum dapat dimuat.'
           : 'Tidak ada catatan kondisi dari data Jalan Aing.'
       return parts.join(' · ')
     },
@@ -597,6 +615,7 @@ export default {
     },
     selected() {
       this.stepsOpen = false
+      if (this.sheetState === 'hidden') this.sheetState = 'default'
     },
   },
   mounted() {
@@ -608,6 +627,29 @@ export default {
     this.controller?.abort()
   },
   methods: {
+    // Tap the handle to hide the sheet completely (only the handle stays) or
+    // bring it back; swipe up/down on the handle to expand or collapse.
+    toggleSheet() {
+      if (this.handleSwiped) {
+        this.handleSwiped = false
+        return
+      }
+      this.sheetState = this.sheetState === 'hidden' ? 'default' : 'hidden'
+    },
+    onHandleTouchStart(event) {
+      this.handleTouchY = event.touches[0]?.clientY ?? null
+      this.handleSwiped = false
+    },
+    onHandleTouchEnd(event) {
+      if (this.handleTouchY === null) return
+      const delta = (event.changedTouches[0]?.clientY ?? this.handleTouchY) - this.handleTouchY
+      this.handleTouchY = null
+      if (Math.abs(delta) < 30) return
+      this.handleSwiped = true
+      const order = ['hidden', 'default', 'expanded']
+      const index = order.indexOf(this.sheetState) + (delta < 0 ? 1 : -1)
+      this.sheetState = order[Math.max(0, Math.min(order.length - 1, index))]
+    },
     formatDistance,
     formatDuration,
     rides(option) {
@@ -1181,6 +1223,17 @@ button.ja-route-row:active {
   color: var(--ja-muted) !important;
   font-size: 12px;
 }
+.ja-route-unavailable button {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ja-green-dark, #0d6d43);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .ja-route-section {
   padding: 4px 25px 12px;
   border-top: 1px solid var(--ja-rule);
@@ -1393,6 +1446,10 @@ button.ja-route-row:active {
   }
   .ja-route-body.is-expanded {
     max-height: calc(100% - 196px);
+  }
+  .ja-route-body.is-hidden {
+    max-height: calc(22px + env(safe-area-inset-bottom));
+    overflow: hidden;
   }
   .ja-route-handle {
     position: sticky;

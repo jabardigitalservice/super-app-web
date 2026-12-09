@@ -265,6 +265,30 @@ const CATEGORY_ALIASES = {
 }
 const categories = Object.entries(CATEGORY_DESCRIPTIONS).map(([id, description]) => ({ id, label: id.replace('jalan-aing-', '').split('-').map((word) => word.toUpperCase() === 'APJ' || word.toUpperCase() === 'CCTV' ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)).join(' '), description }))
 const DRAFT_STORAGE_KEY = 'jalan-aing-aduan-draft'
+const PHOTO_UPLOAD_TIMEOUT_MS = 90000
+const PHOTO_MAX_DIMENSION = 1280
+const PHOTO_COMPRESS_THRESHOLD = 400 * 1024
+
+// Perkecil foto sebelum diunggah (maks. 1280 px, JPEG 72%). Format yang tidak
+// bisa dibaca browser (mis. HEIC di Chrome) dikirim apa adanya.
+async function compressImage(file) {
+  if (!file || file.size <= PHOTO_COMPRESS_THRESHOLD || typeof createImageBitmap !== 'function') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, PHOTO_MAX_DIMENSION / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close?.()
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.72))
+    if (!blob || blob.size >= file.size) return file
+    const name = (file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg' })
+  } catch (error) {
+    return file
+  }
+}
 const SUBMIT_API_ENABLED = true
 // SEMENTARA DINONAKTIFKAN: foto cadangan hardcode yang dipakai saat endpoint
 // /file/upload staging bermasalah dan backend mewajibkan minimal 1 foto.
@@ -623,6 +647,18 @@ export default {
       URL.revokeObjectURL(photo.src)
       if (this.selectedPhoto?.id === id) this.closePhotoPreview()
     },
+    async uploadPhoto(photo) {
+      const file = await compressImage(photo.file)
+      const base64Data = await this.fileToBase64(file)
+      const response = await this.$gatewayPartnerAPI.post('/file/upload', {
+        name: file.name || photo.name,
+        isConfidental: false,
+        mimeType: file.type || 'image/jpeg',
+        roles: ['admin', 'rw'],
+        data: base64Data,
+      }, { timeout: PHOTO_UPLOAD_TIMEOUT_MS })
+      return { url: `${this.$config.urlFile}/${response.data.data.path}` }
+    },
     fileToBase64(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader()
@@ -649,30 +685,22 @@ export default {
         const token = await this.$getToken('client_credentials')
         const authHeaders = { Authorization: `Bearer ${token}` }
 
-        // Upload foto (jika ada) ke /file/upload — sama seperti imah-aing.
-        // Foto bersifat opsional: jika upload gagal (mis. endpoint storage sedang
-        // bermasalah), laporan tetap dikirim tanpa foto.
-        let photos = []
+        // Upload foto ke /file/upload — sama seperti imah-aing. Foto dikompres
+        // dulu: foto kamera (2–5 MB) sering kena 502/timeout di gateway, lalu
+        // backend menolak aduan tanpa foto ("photos: Gambar harus berisi
+        // minimal 1 item"). Tiap foto diunggah terpisah agar satu kegagalan
+        // tidak menggugurkan foto lain.
         let photoUploadFailed = false
-        if (this.formData.photos.length) {
-          try {
-            photos = await Promise.all(this.formData.photos.map(async (photo) => {
-              const base64Data = await this.fileToBase64(photo.file)
-              const response = await this.$gatewayPartnerAPI.post('/file/upload', {
-                name: photo.name,
-                isConfidental: false,
-                mimeType: photo.file.type || 'image/jpeg',
-                roles: ['admin', 'rw'],
-                data: base64Data,
-              })
-              return { url: `${this.$config.urlFile}/${response.data.data.path}` }
-            }))
-          } catch (error) {
-            // eslint-disable-next-line no-console
-            console.error('Unggah foto gagal, laporan dikirim tanpa foto:', error)
-            photoUploadFailed = true
-            photos = []
-          }
+        const uploads = await Promise.allSettled(this.formData.photos.map((photo) => this.uploadPhoto(photo)))
+        const photos = uploads.filter((result) => result.status === 'fulfilled').map((result) => result.value)
+        if (uploads.some((result) => result.status === 'rejected')) {
+          // eslint-disable-next-line no-console
+          console.error('Sebagian foto gagal diunggah:', uploads.filter((result) => result.status === 'rejected').map((result) => result.reason))
+          photoUploadFailed = true
+        }
+        if (this.formData.photos.length && !photos.length) {
+          this.submitError = 'Foto gagal diunggah. Periksa koneksi Anda, lalu coba kirim lagi.'
+          return
         }
 
         // SEMENTARA DINONAKTIFKAN: backend mewajibkan minimal 1 foto (422

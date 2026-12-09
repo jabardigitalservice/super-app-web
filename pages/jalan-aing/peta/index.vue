@@ -173,6 +173,7 @@
           @focus-point="focusRoutePoint"
           @report="reportAt"
           @close="closeRoute"
+          @retry-insights="loadInsightLayers()"
         />
         <JalanAingLayerPanel
           v-show="!routeMode"
@@ -207,6 +208,7 @@
           @legend-colors="updateLegendColors"
           @location-found="onLocationFound"
           @location-error="onLocationError"
+          @dataset-slow="updateInsights"
         />
         <button
           type="button"
@@ -865,10 +867,9 @@ export default {
             message: '',
           }
           this.updateInsights()
-          // Load every dataset the analysis needs; re-analyse as each lands.
-          this.$refs.leafletMap
-            ?.getDatasets(INSIGHT_LAYERS)
-            .then(() => !signal.aborted && this.updateInsights())
+          // Load every dataset the analysis needs; re-analyse as each lands
+          // so fast layers show up without waiting for the slowest one.
+          this.loadInsightLayers(signal)
         })
         .catch((error) => {
           if (!signal.aborted)
@@ -897,6 +898,15 @@ export default {
       await Promise.allSettled([transit, car, walk])
       if (!signal.aborted) this.drawJourney(true)
     },
+    loadInsightLayers(signal = this.routeController?.signal) {
+      const map = this.$refs.leafletMap
+      if (!map) return
+      INSIGHT_LAYERS.forEach((id) =>
+        map
+          .getDatasets([id])
+          .then(() => !signal?.aborted && this.updateInsights())
+      )
+    },
     updateInsights() {
       const map = this.$refs.leafletMap
       const route = this.journey.car.route
@@ -904,7 +914,8 @@ export default {
       const insights = analyzeRoute(
         route.coordinates,
         map.datasetSnapshot(INSIGHT_LAYERS),
-        (feature, id) => map.featureName(feature, id)
+        (feature, id) => map.featureName(feature, id),
+        map.datasetFailures(INSIGHT_LAYERS)
       )
       this.journey.car = { ...this.journey.car, insights }
       if (this.journeyPreviewKey === 'car') this.drawJourney()

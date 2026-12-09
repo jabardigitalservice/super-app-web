@@ -146,12 +146,24 @@ export default {
       this.complaint = null
       try {
         const token = await this.$getToken('client_credentials')
-        const response = await this.$gatewayPartnerAPI.get('/aduan/complaints', {
-          headers: { Authorization: `Bearer ${token}` },
-          params: { phase: 'verification', search: ticket, limit: 5 },
-        })
-        const items = response.data?.data?.data || []
-        const item = items.find((entry) => (entry.complaint_id || '').toUpperCase() === ticket) || items[0]
+        const headers = { Authorization: `Bearer ${token}` }
+        // Ambil langsung berdasarkan nomor tiket. Pencarian daftar
+        // (phase=verification) tidak selalu memuat aduan yang baru dibuat.
+        let item = null
+        try {
+          const detail = await this.$gatewayPartnerAPI.get(`/aduan/complaints/${encodeURIComponent(ticket)}`, { headers })
+          item = detail.data?.data || null
+        } catch (error) {
+          if (![400, 404].includes(error.response?.status)) throw error
+        }
+        if (!item) {
+          const response = await this.$gatewayPartnerAPI.get('/aduan/complaints', {
+            headers,
+            params: { phase: 'verification', search: ticket, limit: 5 },
+          })
+          const items = response.data?.data?.data || []
+          item = items.find((entry) => (entry.complaint_id || '').toUpperCase() === ticket) || null
+        }
         if (!item) {
           this.error = `Aduan dengan nomor tiket ${ticket} tidak ditemukan. Periksa kembali nomor tiket Anda.`
           return
