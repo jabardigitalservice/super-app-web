@@ -656,6 +656,7 @@ export default {
   mounted() {
     this.documentOverflow = document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
+    if (this.$route.query.rute) this.$nextTick(() => this.openRoute())
   },
   methods: {
     onLocationFound(latlng) {

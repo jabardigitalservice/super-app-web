@@ -15,14 +15,15 @@
       <NuxtLink class="ja-footer-cta" :to="{ path: '/jalan-aing/peta', query: { mode: $route.query.mode } }">Buka peta interaktif <span aria-hidden="true">→</span></NuxtLink>
     </div>
     <div class="ja-footer-links">
-      <p>Laporkan kondisi jalan dengan lokasi dan informasi yang jelas agar dapat ditindaklanjuti.</p>
-      <nav aria-label="Layanan Jalan Aing">
+      <p>Pantau rute, bus, dan kondisi jalan dengan informasi yang jelas agar perjalanan lebih terencana.</p>
+      <nav aria-label="Layanan Pantau Jalan">
         <strong>Layanan</strong>
+        <NuxtLink :to="{ path: '/jalan-aing/peta', query: { mode: $route.query.mode, rute: '1' } }">Rute Kesini</NuxtLink>
         <NuxtLink :to="{ path: '/jalan-aing/peta', query: { mode: $route.query.mode } }">Peta interaktif</NuxtLink>
         <NuxtLink :to="{ path: '/jalan-aing/aduan', query: { mode: $route.query.mode } }">Buat aduan</NuxtLink>
         <NuxtLink :to="{ path: '/jalan-aing/lacak', query: { mode: $route.query.mode } }">Lacak status</NuxtLink>
       </nav>
-      <nav aria-label="Panduan Jalan Aing">
+      <nav aria-label="Panduan Pantau Jalan">
         <strong>Panduan</strong>
         <NuxtLink :to="{ path: '/jalan-aing', query: { mode: $route.query.mode } }">Mulai dari sini</NuxtLink>
         <NuxtLink :to="{ path: '/jalan-aing/aduan', query: { mode: $route.query.mode } }">Perlu bantuan?</NuxtLink>
