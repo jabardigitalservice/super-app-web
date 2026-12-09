@@ -174,7 +174,7 @@ function nearbyPoints(samples, bounds, data, radius, nameOf, layerId) {
 }
 
 // datasets: { [layerId]: GeoJSON FeatureCollection | undefined }
-export function analyzeRoute(line, datasets, nameOf) {
+export function analyzeRoute(line, datasets, nameOf, failed = []) {
   const bounds = lineBounds(line)
   const samples = sampleLine(line, 40)
   const loaded = (id) => Boolean(datasets[id])
@@ -204,6 +204,7 @@ export function analyzeRoute(line, datasets, nameOf) {
       ? nearbyPoints(samples, bounds, datasets.apj, APJ_RADIUS, nameOf, 'apj')
           .length
       : null,
-    pending: INSIGHT_LAYERS.filter((id) => !loaded(id)),
+    pending: INSIGHT_LAYERS.filter((id) => !loaded(id) && !failed.includes(id)),
+    unavailable: INSIGHT_LAYERS.filter((id) => !loaded(id) && failed.includes(id)),
   }
 }
