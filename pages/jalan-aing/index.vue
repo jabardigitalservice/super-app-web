@@ -14,16 +14,10 @@
         <circle cx="141" cy="373" r="7" />
         <circle cx="913" cy="401" r="7" />
       </svg>
-      <p class="ja-kicker">Layanan aduan jalan Jawa Barat</p>
-      <h1 id="hero-title">Temukan titiknya.<br>Laporkan kerusakannya.<br><span>Jalan Aing.</span></h1>
-      <p class="ja-intro">Gunakan peta untuk menandai lokasi jalan rusak, lengkapi kondisi di lapangan, lalu kirim aduan dengan informasi yang jelas.</p>
-      <svg class="ja-hero-road" viewBox="0 0 520 42" fill="none" aria-hidden="true">
-        <path d="M10 27c53-24 92-20 132-2 47 21 79 13 117-6 40-20 76-16 113 3 38 20 77 17 138-9" />
-        <path class="ja-road-dash" d="M31 25c45-15 77-10 111 4 42 18 72 12 108-6 39-19 74-16 111 2 38 18 76 15 127-7" />
-        <circle cx="142" cy="25" r="6" />
-        <circle cx="372" cy="25" r="6" />
-        <path class="ja-road-pin" d="M260 8c-5 0-9 4-9 9 0 6 6 11 9 14 3-3 9-8 9-14 0-5-4-9-9-9Z" />
-      </svg>
+      <p class="ja-kicker">Layanan mencari rute dan aduan jalan Jawa Barat</p>
+      <h1 id="hero-title">Tentukan tujuannya.<br>Pantau rutenya.<br><span>Pantau Jalan.</span></h1>
+      <p class="ja-intro">Ukur jarak dari lokasi Anda, lihat koridor, halte, dan posisi bus MJT secara real-time, lalu ikuti petunjuk arah dari titik awal sampai tujuan.</p>
+      <NuxtLink class="ja-hero-cta" :to="{ path: '/jalan-aing/peta', query: { mode: $route.query.mode } }">Mulai Rute Kesini</NuxtLink>
     </section>
 
     <section id="layanan" class="ja-service-panel" aria-labelledby="service-title">
@@ -77,7 +71,7 @@
 export default {
   name: 'JalanAingPage',
   head() {
-    return { title: 'Jalan Aing — Layanan Aduan Jalan Jawa Barat' }
+    return { title: 'Pantau Jalan — Layanan Mencari Rute dan Aduan Jalan Jawa Barat' }
   },
 }
 </script>
@@ -144,11 +138,9 @@ export default {
 .ja-hero-map path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .ja-hero-map .ja-hero-route-detail { stroke-width: 1; opacity: .65; }
 .ja-hero-map circle { fill: var(--ja-paper); stroke: var(--ja-green); stroke-width: 2; }
-.ja-hero-road { display: block; width: min(520px, 100%); height: 42px; margin: 18px auto 0; color: #abd8c1; }
-.ja-hero-road path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.ja-hero-road .ja-road-dash { stroke: var(--ja-green); stroke-dasharray: 5 8; }
-.ja-hero-road circle { fill: var(--ja-paper); stroke: var(--ja-green); stroke-width: 2; }
-.ja-hero-road .ja-road-pin { fill: var(--ja-yellow); stroke: none; }
+.ja-hero-cta { display: inline-flex; align-items: center; justify-content: center; margin-top: 28px; padding: 14px 26px; border-radius: 999px; background: var(--ja-green); color: var(--ja-paper); font-size: 16px; font-weight: 700; text-decoration: none; transition: background-color 180ms ease; }
+.ja-hero-cta:hover { background: var(--ja-green-dark); }
+.ja-hero-cta:focus-visible { outline: 3px solid var(--ja-yellow); outline-offset: 3px; }
 .ja-kicker { margin: 0; color: var(--ja-green-dark); font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .ja-hero h1 { max-width: 850px; margin: 18px auto 22px; font-size: clamp(43px, 6vw, 76px); font-weight: 900; letter-spacing: -.055em; line-height: 1.04; }
 .ja-hero h1 span { display: inline-block; padding: .02em .2em .09em; border-radius: 16px; background: var(--ja-green); color: var(--ja-paper); letter-spacing: -.045em; }
@@ -193,7 +185,7 @@ export default {
   .ja-hero { padding-top: 58px; padding-bottom: 42px; text-align: left; }
   .ja-hero h1 { max-width: 350px; margin-left: 0; font-size: 35px; overflow-wrap: anywhere; }
   .ja-intro { max-width: 300px; margin-left: 0; margin-right: 0; font-size: 16px; overflow-wrap: anywhere; }
-  .ja-hero-road { width: 100%; height: 32px; margin-top: 14px; }
+  .ja-hero-cta { margin-top: 22px; font-size: 14px; }
   .ja-hero-map { display: none; }
   .ja-service-panel { border-radius: 18px 18px 0 0; }
   .ja-service-head { align-items: flex-start; flex-direction: column; }
