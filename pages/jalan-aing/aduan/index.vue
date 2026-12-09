@@ -248,6 +248,7 @@
 <script>
 import { mapGetters, mapState } from 'vuex'
 import { isJalanAingLocation } from '~/utils/jalan-aing-location'
+import { convertHeicToJpg } from '~/utils/heic'
 
 const CATEGORY_DESCRIPTIONS = {
   'jalan-aing-jalan-berlubang': 'Lubang atau keretakan pada aspal',
@@ -269,8 +270,8 @@ const PHOTO_UPLOAD_TIMEOUT_MS = 90000
 const PHOTO_MAX_DIMENSION = 1280
 const PHOTO_COMPRESS_THRESHOLD = 400 * 1024
 
-// Perkecil foto sebelum diunggah (maks. 1280 px, JPEG 72%). Format yang tidak
-// bisa dibaca browser (mis. HEIC di Chrome) dikirim apa adanya.
+// Perkecil foto sebelum diunggah (maks. 1280 px, JPEG 72%). HEIC sudah diubah
+// ke JPEG sebelum sampai sini; format lain yang gagal dibaca dikirim apa adanya.
 async function compressImage(file) {
   if (!file || file.size <= PHOTO_COMPRESS_THRESHOLD || typeof createImageBitmap !== 'function') return file
   try {
@@ -648,7 +649,10 @@ export default {
       if (this.selectedPhoto?.id === id) this.closePhotoPreview()
     },
     async uploadPhoto(photo) {
-      const file = await compressImage(photo.file)
+      // HEIC (iPhone/Samsung) tidak bisa dibaca canvas di Chrome/Android, jadi
+      // ubah dulu ke JPEG lewat heic-to agar bisa dikompres seperti foto lain.
+      const jpeg = await convertHeicToJpg(photo.file, { quality: 0.9 }).catch(() => photo.file)
+      const file = await compressImage(jpeg)
       const base64Data = await this.fileToBase64(file)
       const response = await this.$gatewayPartnerAPI.post('/file/upload', {
         name: file.name || photo.name,
