@@ -296,7 +296,7 @@
                       >✓ Terunggah</template
                     >
                     <template v-else-if="photo.uploadStatus === 'error'"
-                      >Gagal ·
+                      >{{ photo.uploadError || 'Gagal' }} ·
                       <button type="button" @click="retryPhoto(photo)">
                         Coba lagi
                       </button></template
@@ -766,6 +766,10 @@ const DRAFT_STORAGE_KEY = 'jalan-aing-aduan-draft'
 const PHOTO_UPLOAD_TIMEOUT_MS = 60000
 const PHOTO_MAX_DIMENSION = 1024
 const PHOTO_COMPRESS_THRESHOLD = 200 * 1024
+// Di atas ukuran ini upload hampir pasti kena 502 (gateway putus ~60 detik),
+// jadi lebih baik gagal cepat dengan pesan jelas.
+const PHOTO_MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024
+const PHOTO_RETRY_DELAYS_MS = [2000, 5000]
 
 // Perkecil foto sebelum diunggah (maks. 1024 px, JPEG 70%). HEIC sudah diubah
 // ke JPEG sebelum sampai sini; format lain yang gagal dibaca dikirim apa adanya.
@@ -1257,6 +1261,8 @@ export default {
             /\.(heic|heif)$/i.test(file.name) ||
             ['image/heic', 'image/heif'].includes(file.type),
           previewFailed: false,
+          prepared: null,
+          uploadError: '',
           uploadedUrl: '',
           uploadStatus: 'queued',
         }))
@@ -1288,15 +1294,15 @@ export default {
       this.photoQueue = this.photoQueue.then(async () => {
         if (!this.formData.photos.includes(photo) || photo.uploadedUrl) return
         photo.uploadStatus = 'uploading'
+        photo.uploadError = ''
         try {
-          const { url } = await this.uploadPhoto(photo).catch(() =>
-            this.uploadPhoto(photo)
-          )
+          const { url } = await this.uploadPhotoWithRetry(photo)
           photo.uploadedUrl = url
           photo.uploadStatus = 'done'
         } catch (error) {
           // eslint-disable-next-line no-console
           console.error('Foto gagal diunggah:', photo.name, error)
+          photo.uploadError = error.userMessage || ''
           photo.uploadStatus = 'error'
         }
       })
@@ -1305,13 +1311,47 @@ export default {
     retryPhoto(photo) {
       this.queuePhotoUpload(photo)
     },
-    async uploadPhoto(photo) {
-      // HEIC (iPhone/Samsung) tidak bisa dibaca canvas di Chrome/Android, jadi
-      // ubah dulu ke JPEG lewat heic-to agar bisa dikompres seperti foto lain.
+    async uploadPhotoWithRetry(photo) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await this.uploadPhoto(photo)
+        } catch (error) {
+          const status = error.response?.status
+          const retryable = !error.userMessage && (!status || status >= 500)
+          if (!retryable || attempt >= PHOTO_RETRY_DELAYS_MS.length) throw error
+          await new Promise((resolve) =>
+            setTimeout(resolve, PHOTO_RETRY_DELAYS_MS[attempt])
+          )
+        }
+      }
+    },
+    // Ubah ke JPEG kecil sekali saja per foto; hasilnya dipakai ulang saat retry.
+    async preparePhoto(photo) {
+      if (photo.prepared) return photo.prepared
+      // HEIC/HEIF (iPhone/Samsung, kadang berlabel .jpg) tidak bisa dibaca
+      // canvas di Chrome/Android, jadi ubah dulu ke JPEG lewat heic-to.
       const jpeg = await convertHeicToJpg(photo.file, { quality: 0.9 }).catch(
         () => photo.file
       )
       const file = await compressImage(jpeg)
+      if (file !== photo.file && photo.previewFailed) {
+        // Pratinjau gagal (format tidak didukung browser) → pakai hasil JPEG.
+        URL.revokeObjectURL(photo.src)
+        photo.src = URL.createObjectURL(file)
+        photo.previewFailed = false
+      }
+      if (file.size > PHOTO_MAX_UPLOAD_BYTES) {
+        const error = new Error(
+          `Foto terlalu besar setelah diproses (${file.size} B)`
+        )
+        error.userMessage = 'Foto tidak bisa diperkecil. Pilih foto lain.'
+        throw error
+      }
+      photo.prepared = file
+      return file
+    },
+    async uploadPhoto(photo) {
+      const file = await this.preparePhoto(photo)
       const base64Data = await this.fileToBase64(file)
       const response = await this.$gatewayPartnerAPI.post(
         '/file/upload',
