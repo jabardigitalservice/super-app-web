@@ -113,7 +113,9 @@
                       layerLoading[item.id] && layerVisibility[item.id],
                   }"
                   :aria-busy="
-                    String(Boolean(layerLoading[item.id] && layerVisibility[item.id]))
+                    String(
+                      Boolean(layerLoading[item.id] && layerVisibility[item.id])
+                    )
                   "
                   :aria-checked="String(Boolean(layerVisibility[item.id]))"
                   :aria-label="item.label"
@@ -141,7 +143,9 @@
                   type="button"
                   class="ja-layer-filter"
                   :class="{ 'is-on': filterStatus.roadClass === status.value }"
-                  :aria-pressed="String(filterStatus.roadClass === status.value)"
+                  :aria-pressed="
+                    String(filterStatus.roadClass === status.value)
+                  "
                   @click="updateFilter('roadClass', status.value)"
                 >
                   {{ status.label }}
@@ -348,7 +352,8 @@ export default {
 
       const delta = event.clientY - this.sheetDragStartY
       // Follow the finger downwards; resist upward pulls like a native sheet.
-      this.sheetDragY = delta >= 0 ? delta : -Math.min(24, Math.sqrt(-delta) * 3)
+      this.sheetDragY =
+        delta >= 0 ? delta : -Math.min(24, Math.sqrt(-delta) * 3)
       const elapsed = event.timeStamp - this.sheetLastTime
       if (elapsed > 0)
         this.sheetVelocity = (event.clientY - this.sheetLastY) / elapsed

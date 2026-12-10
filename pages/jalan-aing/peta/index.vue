@@ -277,107 +277,111 @@
           </p>
         </transition>
         <transition name="ja-sheet" mode="out-in">
-        <aside
-          v-if="selectedMarker"
-          key="marker"
-          class="ja-map-detail-card ja-map-marker-card"
-          aria-live="polite"
-        >
-          <button
-            type="button"
-            class="ja-map-detail-close"
-            aria-label="Tutup detail"
-            @click="selectedMarker = null"
+          <aside
+            v-if="selectedMarker"
+            key="marker"
+            class="ja-map-detail-card ja-map-marker-card"
+            aria-live="polite"
           >
-            <Icon name="times" size="16px" />
-          </button>
-          <p class="ja-map-detail-type">{{ selectedMarker.type }}</p>
-          <h2>{{ selectedMarker.label }}</h2>
-          <dl v-if="selectedMarkerDetails.length">
-            <div v-for="detail in selectedMarkerDetails" :key="detail[0]">
-              <dt>{{ detail[0] }}</dt>
-              <dd>{{ detail[1] }}</dd>
+            <button
+              type="button"
+              class="ja-map-detail-close"
+              aria-label="Tutup detail"
+              @click="selectedMarker = null"
+            >
+              <Icon name="times" size="16px" />
+            </button>
+            <p class="ja-map-detail-type">{{ selectedMarker.type }}</p>
+            <h2>{{ selectedMarker.label }}</h2>
+            <dl v-if="selectedMarkerDetails.length">
+              <div v-for="detail in selectedMarkerDetails" :key="detail[0]">
+                <dt>{{ detail[0] }}</dt>
+                <dd>{{ detail[1] }}</dd>
+              </div>
+            </dl>
+            <div
+              v-if="routeMode && Number.isFinite(selectedMarker.lat)"
+              class="ja-map-route-set"
+            >
+              <button type="button" @click="useMarkerFor('from')">
+                Jadikan titik awal
+              </button>
+              <button
+                type="button"
+                class="is-primary"
+                @click="useMarkerFor('to')"
+              >
+                Jadikan tujuan
+              </button>
             </div>
-          </dl>
-          <div
-            v-if="routeMode && Number.isFinite(selectedMarker.lat)"
-            class="ja-map-route-set"
-          >
-            <button type="button" @click="useMarkerFor('from')">
-              Jadikan titik awal
+            <button
+              v-else-if="Number.isFinite(selectedMarker.lat)"
+              type="button"
+              class="ja-map-route-here"
+              @click="
+                openRoute({
+                  lat: selectedMarker.lat,
+                  lng: selectedMarker.lng,
+                  label: selectedMarker.label,
+                })
+              "
+            >
+              Rute ke sini <span aria-hidden="true">→</span>
             </button>
-            <button type="button" class="is-primary" @click="useMarkerFor('to')">
-              Jadikan tujuan
+          </aside>
+          <aside
+            v-else-if="searchLocation && !routeMode"
+            key="place"
+            class="ja-map-detail-card ja-map-place-card"
+            aria-live="polite"
+          >
+            <button
+              type="button"
+              class="ja-map-detail-close"
+              aria-label="Tutup hasil pencarian"
+              @click="searchLocation = null"
+            >
+              <Icon name="times" size="16px" />
             </button>
-          </div>
-          <button
-            v-else-if="Number.isFinite(selectedMarker.lat)"
-            type="button"
-            class="ja-map-route-here"
-            @click="
-              openRoute({
-                lat: selectedMarker.lat,
-                lng: selectedMarker.lng,
-                label: selectedMarker.label,
-              })
-            "
+            <p class="ja-map-detail-type">Hasil pencarian</p>
+            <h2>{{ searchLocation.label }}</h2>
+            <button
+              type="button"
+              class="ja-map-report-button"
+              @click="openRoute({ ...searchLocation })"
+            >
+              Rute ke sini <span aria-hidden="true">→</span>
+            </button>
+          </aside>
+          <aside
+            v-else-if="complaintLocation && !routeMode"
+            key="complaint"
+            class="ja-map-detail-card ja-map-complaint-card"
+            aria-live="polite"
           >
-            Rute ke sini <span aria-hidden="true">→</span>
-          </button>
-        </aside>
-        <aside
-          v-else-if="searchLocation && !routeMode"
-          key="place"
-          class="ja-map-detail-card ja-map-place-card"
-          aria-live="polite"
-        >
-          <button
-            type="button"
-            class="ja-map-detail-close"
-            aria-label="Tutup hasil pencarian"
-            @click="searchLocation = null"
-          >
-            <Icon name="times" size="16px" />
-          </button>
-          <p class="ja-map-detail-type">Hasil pencarian</p>
-          <h2>{{ searchLocation.label }}</h2>
-          <button
-            type="button"
-            class="ja-map-report-button"
-            @click="openRoute({ ...searchLocation })"
-          >
-            Rute ke sini <span aria-hidden="true">→</span>
-          </button>
-        </aside>
-        <aside
-          v-else-if="complaintLocation && !routeMode"
-          key="complaint"
-          class="ja-map-detail-card ja-map-complaint-card"
-          aria-live="polite"
-        >
-          <button
-            type="button"
-            class="ja-map-detail-close"
-            aria-label="Batal pilih titik"
-            @click="complaintLocation = null"
-          >
-            <Icon name="times" size="16px" />
-          </button>
-          <p class="ja-map-detail-type">Titik pilihan</p>
-          <h2>Laporkan kondisi jalan di sini.</h2>
-          <p class="ja-map-coordinate">
-            {{ Math.abs(complaintLocation.lat).toFixed(5) }}°
-            {{ complaintLocation.lat < 0 ? 'LS' : 'LU' }},
-            {{ complaintLocation.lng.toFixed(5) }}° BT
-          </p>
-          <button
-            type="button"
-            class="ja-map-report-button"
-            @click="openComplaintForm"
-          >
-            Lanjutkan aduan <span aria-hidden="true">→</span>
-          </button>
-        </aside>
+            <button
+              type="button"
+              class="ja-map-detail-close"
+              aria-label="Batal pilih titik"
+              @click="complaintLocation = null"
+            >
+              <Icon name="times" size="16px" />
+            </button>
+            <p class="ja-map-detail-type">Titik pilihan</p>
+            <h2>Laporkan kondisi jalan di sini.</h2>
+            <p class="ja-map-coordinate">
+              {{ Math.abs(complaintLocation.lat).toFixed(5) }}°
+              {{ complaintLocation.lat < 0 ? 'LS' : 'LU' }},
+              {{ complaintLocation.lng.toFixed(5) }}° BT
+            </p>
+            <button
+              type="button"
+              class="ja-map-report-button"
+              @click="openComplaintForm"
+            >
+              Lanjutkan aduan <span aria-hidden="true">→</span>
+            </button>
+          </aside>
         </transition>
         <button
           type="button"
@@ -420,10 +424,7 @@ import { isJalanAingLocation } from '~/utils/jalan-aing-location'
 import { fetchRoute } from '~/utils/jalan-aing-routing'
 import { nearestHalte, planTransit } from '~/utils/jalan-aing-transit'
 import { haversine } from '~/utils/jalan-aing-geo'
-import {
-  analyzeRoute,
-  INSIGHT_LAYERS,
-} from '~/utils/jalan-aing-route-insights'
+import { analyzeRoute, INSIGHT_LAYERS } from '~/utils/jalan-aing-route-insights'
 
 export default {
   name: 'JalanAingMapPage',
@@ -559,8 +560,7 @@ export default {
       }
       const groups = []
       this.searchResults.forEach((place, index) => {
-        const rank =
-          place.source === 'dataset' ? (place.active ? 0 : 1) : 2
+        const rank = place.source === 'dataset' ? (place.active ? 0 : 1) : 2
         let group = groups[groups.length - 1]
         if (!group || group.rank !== rank) {
           group = { rank, label: labels[rank], items: [] }
@@ -674,11 +674,12 @@ export default {
     onLocationError(error) {
       if (!this.pendingLocationField) return
       this.pendingLocationField = null
-      this.nearestError = error.code === 1
-        ? 'Akses lokasi diblokir. Izinkan Lokasi lewat pengaturan situs di bilah alamat Chrome, lalu coba lagi. Anda juga bisa memilih titik di peta.'
-        : error.code === 3
-        ? 'Pencarian lokasi terlalu lama. Coba lagi atau pilih titik di peta.'
-        : 'Lokasi belum tersedia. Periksa layanan lokasi perangkat atau pilih titik di peta.'
+      this.nearestError =
+        error.code === 1
+          ? 'Akses lokasi diblokir. Izinkan Lokasi lewat pengaturan situs di bilah alamat Chrome, lalu coba lagi. Anda juga bisa memilih titik di peta.'
+          : error.code === 3
+          ? 'Pencarian lokasi terlalu lama. Coba lagi atau pilih titik di peta.'
+          : 'Lokasi belum tersedia. Periksa layanan lokasi perangkat atau pilih titik di peta.'
     },
     emptyJourney() {
       return {
@@ -806,8 +807,7 @@ export default {
     },
     routePadding() {
       if (window.matchMedia('(max-width: 767px)').matches) {
-        const top =
-          this.$el.querySelector('.ja-route-top')?.offsetHeight || 160
+        const top = this.$el.querySelector('.ja-route-top')?.offsetHeight || 160
         const bottom =
           this.$el.querySelector('.ja-route-body')?.offsetHeight || 240
         return { top: top + 24, bottom: bottom + 24, left: 32, right: 32 }
@@ -951,13 +951,28 @@ export default {
         option?.legs.forEach((leg) => {
           coords = coords.concat(leg.coords)
           if (leg.type === 'walk') {
-            lines.push({ coords: leg.coords, color: '#4b5567', weight: 4, dashed: true })
+            lines.push({
+              coords: leg.coords,
+              color: '#4b5567',
+              weight: 4,
+              dashed: true,
+            })
             return
           }
           lines.push({ coords: leg.coords, color: leg.color, weight: 6 })
           pins.push(
-            { ...leg.board, color: leg.color, size: 'small', title: leg.board.name },
-            { ...leg.alight, color: leg.color, size: 'small', title: leg.alight.name }
+            {
+              ...leg.board,
+              color: leg.color,
+              size: 'small',
+              title: leg.board.name,
+            },
+            {
+              ...leg.alight,
+              color: leg.color,
+              size: 'small',
+              title: leg.alight.name,
+            }
           )
         })
       } else if (key === 'car' || key === 'walk') {
@@ -1019,7 +1034,9 @@ export default {
       const sources = await Promise.all([
         this.$refs.leafletMap
           .searchActiveLayers(query, signal, {
-            layerIds: this.hospitalMode ? ['rumahSakit', 'puskesmas'] : undefined,
+            layerIds: this.hospitalMode
+              ? ['rumahSakit', 'puskesmas']
+              : undefined,
           })
           .catch(() => ({ results: [] })),
         searchMapSources(query, {
@@ -1073,7 +1090,10 @@ export default {
       if (!this.searching && !this.searchResults.length && !this.searchMessage)
         return
       window.clearTimeout(this.refreshSearchTimer)
-      this.refreshSearchTimer = window.setTimeout(() => this.searchPlaces(), 150)
+      this.refreshSearchTimer = window.setTimeout(
+        () => this.searchPlaces(),
+        150
+      )
     },
     updateDataAvailability(payload) {
       this.dataAvailability = { ...this.dataAvailability, ...payload }
@@ -1121,7 +1141,11 @@ export default {
       this.activeSearchIndex = -1
     },
     selectMarker(marker) {
-      if (this.routeMode && this.routePickField && Number.isFinite(marker.lat)) {
+      if (
+        this.routeMode &&
+        this.routePickField &&
+        Number.isFinite(marker.lat)
+      ) {
         this.handleRouteMapPick(marker, marker.label || marker.type)
         return
       }
@@ -1230,8 +1254,7 @@ export default {
             return (
               list.findIndex(
                 (other) =>
-                  `${other.source}:${other.name}:${other.display_name}` ===
-                  key
+                  `${other.source}:${other.name}:${other.display_name}` === key
               ) === index
             )
           })
@@ -1279,7 +1302,8 @@ export default {
       this.selectedMarker = place.marker || null
       this.searchLocation = { lat, lng, label: place.name }
       this.$nextTick(() => {
-        if (!this.searchLocation) this.searchLocation = { lat, lng, label: place.name }
+        if (!this.searchLocation)
+          this.searchLocation = { lat, lng, label: place.name }
         this.$refs.leafletMap?.focusLocation(this.searchLocation)
       })
       this.searchResults = []
@@ -1963,8 +1987,7 @@ export default {
   }
   .ja-map-basemap.is-on {
     border-color: var(--ja-map-green-dark);
-    box-shadow: 0 0 0 1px var(--ja-map-green-dark),
-      0 1px 3px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 0 0 1px var(--ja-map-green-dark), 0 1px 3px rgba(0, 0, 0, 0.1);
     color: var(--ja-map-green-dark);
   }
   .ja-map-fold:focus-visible,
@@ -2316,8 +2339,8 @@ export default {
 .ja-map-route-open,
 .ja-map-route-here,
 .ja-map-fold {
-  transition: transform 160ms var(--ja-ease-out),
-    background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: transform 160ms var(--ja-ease-out), background-color 160ms ease,
+    color 160ms ease, border-color 160ms ease;
 }
 .ja-map-chip:active,
 .ja-map-basemap:active,

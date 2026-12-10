@@ -10,7 +10,10 @@
         >
           <Icon name="chevron-left" size="18px" aria-hidden="true" />
         </button>
-        <div><h2>Rencanakan perjalanan</h2><p class="ja-route-intro">Tentukan titik awal dan tujuan Anda.</p></div>
+        <div>
+          <h2>Rencanakan perjalanan</h2>
+          <p class="ja-route-intro">Tentukan titik awal dan tujuan Anda.</p>
+        </div>
       </div>
 
       <div class="ja-route-fields">
@@ -105,13 +108,22 @@
             </button>
             <p v-if="searching" class="ja-route-note">Mencari…</p>
             <p
-              v-else-if="texts[activeField].length >= 3 && texts[activeField] !== (activeField === 'from' ? from && from.label : to && to.label) && !results.length"
+              v-else-if="
+                texts[activeField].length >= 3 &&
+                texts[activeField] !==
+                  (activeField === 'from'
+                    ? from && from.label
+                    : to && to.label) &&
+                !results.length
+              "
               class="ja-route-note"
             >
               Tidak ada hasil.
             </p>
             <p
-              v-else-if="texts[activeField].length && texts[activeField].length < 3"
+              v-else-if="
+                texts[activeField].length && texts[activeField].length < 3
+              "
               class="ja-route-note"
             >
               Ketik minimal 3 huruf.
@@ -123,13 +135,22 @@
 
     <div
       class="ja-route-body"
-      :class="{ 'is-expanded': sheetState === 'expanded', 'is-hidden': sheetState === 'hidden', 'is-searching': activeField, 'is-picking': pickField }"
+      :class="{
+        'is-expanded': sheetState === 'expanded',
+        'is-hidden': sheetState === 'hidden',
+        'is-searching': activeField,
+        'is-picking': pickField,
+      }"
       aria-live="polite"
     >
       <button
         type="button"
         class="ja-route-handle"
-        :aria-label="sheetState === 'hidden' ? 'Tampilkan panel rute' : 'Sembunyikan panel rute'"
+        :aria-label="
+          sheetState === 'hidden'
+            ? 'Tampilkan panel rute'
+            : 'Sembunyikan panel rute'
+        "
         :aria-expanded="String(sheetState !== 'hidden')"
         @click="toggleSheet"
         @touchstart.passive="onHandleTouchStart"
@@ -139,9 +160,7 @@
       <p v-if="pickField" class="ja-route-status">
         Ketuk peta untuk memilih
         {{ pickField === 'from' ? 'titik awal' : 'tujuan' }}.
-        <button type="button" @click="$emit('pick-on-map', null)">
-          Batal
-        </button>
+        <button type="button" @click="$emit('pick-on-map', null)">Batal</button>
       </p>
       <p v-else-if="locationLoading" class="ja-route-status" role="status">
         <span class="ja-route-progress" aria-hidden="true" />
@@ -157,8 +176,25 @@
 
       <template v-if="!from || !to">
         <div v-if="!pickField" class="ja-route-start-actions">
-          <button type="button" :disabled="locationLoading" @click="closeField(); $emit('use-my-location', !from ? 'from' : 'to')">Gunakan lokasi saya</button>
-          <button type="button" @click="$emit('pick-on-map', !from ? 'from' : 'to'); closeField()">Pilih titik di peta</button>
+          <button
+            type="button"
+            :disabled="locationLoading"
+            @click="
+              closeField()
+              $emit('use-my-location', !from ? 'from' : 'to')
+            "
+          >
+            Gunakan lokasi saya
+          </button>
+          <button
+            type="button"
+            @click="
+              $emit('pick-on-map', !from ? 'from' : 'to')
+              closeField()
+            "
+          >
+            Pilih titik di peta
+          </button>
         </div>
         <p v-if="!pickField" class="ja-route-status">
           {{
@@ -183,7 +219,10 @@
 
       <!-- Comparison list -->
       <div v-else-if="!selected" class="ja-route-list">
-        <p class="ja-route-label">Pilihan perjalanan</p><p class="ja-route-list-hint">Pilih perjalanan untuk melihat detail rute.</p>
+        <p class="ja-route-label">Pilihan perjalanan</p>
+        <p class="ja-route-list-hint">
+          Pilih perjalanan untuk melihat detail rute.
+        </p>
 
         <template v-if="journey.transit.status === 'loading'">
           <div class="ja-route-row is-pending">
@@ -269,13 +308,26 @@
       </div>
 
       <!-- Detail: Bus MJT -->
-      <div v-else-if="selected.type === 'transit' && selectedTransit" class="ja-route-detail">
-        <button type="button" class="ja-route-back" @click="$emit('back-to-list')">
-          <Icon name="chevron-left" size="16px" aria-hidden="true" /> Semua pilihan
+      <div
+        v-else-if="selected.type === 'transit' && selectedTransit"
+        class="ja-route-detail"
+      >
+        <button
+          type="button"
+          class="ja-route-back"
+          @click="$emit('back-to-list')"
+        >
+          <Icon name="chevron-left" size="16px" aria-hidden="true" /> Semua
+          pilihan
         </button>
         <div class="ja-route-summary">
-          <span class="ja-route-time">{{ formatDuration(selectedTransit.duration) }}</span>
-          <span class="ja-route-distance">Bus MJT · jalan {{ formatDistance(selectedTransit.walkDistance) }}</span>
+          <span class="ja-route-time">{{
+            formatDuration(selectedTransit.duration)
+          }}</span>
+          <span class="ja-route-distance"
+            >Bus MJT · jalan
+            {{ formatDistance(selectedTransit.walkDistance) }}</span
+          >
         </div>
         <p v-if="selectedTransit.closed" class="ja-route-alert">
           Di luar jam operasional ({{ selectedTransit.hours.join(', ') }}).
@@ -287,41 +339,74 @@
             :class="`is-${leg.type}`"
             :style="leg.type === 'ride' ? { '--leg-color': leg.color } : null"
           >
-            <button type="button" @click="$emit('focus-point', leg.type === 'ride' ? leg.board : leg.to)">
+            <button
+              type="button"
+              @click="
+                $emit('focus-point', leg.type === 'ride' ? leg.board : leg.to)
+              "
+            >
               <template v-if="leg.type === 'walk'">
                 <strong>Jalan kaki {{ formatDistance(leg.distance) }}</strong>
-                <span>{{ formatDuration(leg.duration) }} ke {{ leg.to.name || leg.to.label || 'tujuan' }}</span>
+                <span
+                  >{{ formatDuration(leg.duration) }} ke
+                  {{ leg.to.name || leg.to.label || 'tujuan' }}</span
+                >
               </template>
               <template v-else>
                 <span class="ja-route-ride-head">
-                  <span class="ja-route-kor" :style="{ backgroundColor: leg.color }">{{ leg.kor }}</span>
+                  <span
+                    class="ja-route-kor"
+                    :style="{ backgroundColor: leg.color }"
+                    >{{ leg.kor }}</span
+                  >
                   <strong>arah {{ leg.toward }}</strong>
                 </span>
-                <span>Naik di <b>{{ leg.board.name }}</b></span>
+                <span
+                  >Naik di <b>{{ leg.board.name }}</b></span
+                >
                 <span>
-                  {{ leg.waitSource === 'live'
-                    ? `Bus berikutnya ±${formatDuration(leg.wait)} (posisi real-time)`
-                    : `Perkiraan tunggu ${formatDuration(leg.wait)}` }}
+                  {{
+                    leg.waitSource === 'live'
+                      ? `Bus berikutnya ±${formatDuration(
+                          leg.wait
+                        )} (posisi real-time)`
+                      : `Perkiraan tunggu ${formatDuration(leg.wait)}`
+                  }}
                 </span>
-                <span>{{ leg.stops }} halte · {{ formatDuration(leg.duration) }}</span>
-                <span>Turun di <b>{{ leg.alight.name }}</b></span>
-                <span v-if="leg.hours" class="ja-route-muted">Beroperasi {{ leg.hours }}</span>
+                <span
+                  >{{ leg.stops }} halte ·
+                  {{ formatDuration(leg.duration) }}</span
+                >
+                <span
+                  >Turun di <b>{{ leg.alight.name }}</b></span
+                >
+                <span v-if="leg.hours" class="ja-route-muted"
+                  >Beroperasi {{ leg.hours }}</span
+                >
               </template>
             </button>
           </li>
         </ol>
         <p class="ja-route-credit">
-          Waktu tunggu dihitung dari posisi bus terakhir; perjalanan bus dan jalan kaki adalah perkiraan.
+          Waktu tunggu dihitung dari posisi bus terakhir; perjalanan bus dan
+          jalan kaki adalah perkiraan.
         </p>
       </div>
 
       <!-- Detail: Kendaraan / Jalan kaki -->
       <div v-else-if="selectedRoute" class="ja-route-detail">
-        <button type="button" class="ja-route-back" @click="$emit('back-to-list')">
-          <Icon name="chevron-left" size="16px" aria-hidden="true" /> Semua pilihan
+        <button
+          type="button"
+          class="ja-route-back"
+          @click="$emit('back-to-list')"
+        >
+          <Icon name="chevron-left" size="16px" aria-hidden="true" /> Semua
+          pilihan
         </button>
         <div class="ja-route-summary">
-          <span class="ja-route-time">{{ formatDuration(selectedRoute.duration) }}</span>
+          <span class="ja-route-time">{{
+            formatDuration(selectedRoute.duration)
+          }}</span>
           <span class="ja-route-distance">
             {{ selected.type === 'car' ? 'Kendaraan' : 'Jalan kaki' }} ·
             {{ formatDistance(selectedRoute.distance) }}
@@ -334,9 +419,15 @@
             <span class="ja-route-progress" aria-hidden="true" />
             Memuat {{ insightsPendingLabel }}…
           </p>
-          <p v-if="insightsUnavailableLabel" class="ja-route-muted ja-route-unavailable">
-            Data {{ insightsUnavailableLabel }} belum dapat dimuat (server lambat). Hasil muncul otomatis bila selesai.
-            <button type="button" @click="$emit('retry-insights')">Coba lagi</button>
+          <p
+            v-if="insightsUnavailableLabel"
+            class="ja-route-muted ja-route-unavailable"
+          >
+            Data {{ insightsUnavailableLabel }} belum dapat dimuat (server
+            lambat). Hasil muncul otomatis bila selesai.
+            <button type="button" @click="$emit('retry-insights')">
+              Coba lagi
+            </button>
           </p>
 
           <div v-if="insights && insights.roads" class="ja-route-group">
@@ -344,12 +435,30 @@
             <p v-if="!insights.roads.length" class="ja-route-muted">
               Rute tidak melewati ruas Jalan Provinsi.
             </p>
-            <div v-for="(road, index) in insights.roads" :key="`road-${index}`" class="ja-route-item">
-              <button type="button" class="ja-route-item-main" @click="$emit('focus-point', road)">
+            <div
+              v-for="(road, index) in insights.roads"
+              :key="`road-${index}`"
+              class="ja-route-item"
+            >
+              <button
+                type="button"
+                class="ja-route-item-main"
+                @click="$emit('focus-point', road)"
+              >
                 <strong>{{ road.name }}</strong>
-                <span>{{ formatDistance(road.length) }} dilewati<template v-if="road.condition"> · kondisi {{ road.condition }}</template></span>
+                <span
+                  >{{ formatDistance(road.length) }} dilewati<template
+                    v-if="road.condition"
+                  >
+                    · kondisi {{ road.condition }}</template
+                  ></span
+                >
               </button>
-              <button type="button" class="ja-route-item-action" @click="$emit('report', road)">
+              <button
+                type="button"
+                class="ja-route-item-action"
+                @click="$emit('report', road)"
+              >
                 Laporkan
               </button>
             </div>
@@ -367,8 +476,18 @@
               class="ja-route-item-main"
               @click="$emit('focus-point', zone)"
             >
-              <strong>{{ zone.label }}<span v-if="zone.level" class="ja-route-level" :class="`is-${zone.level.toLowerCase()}`">{{ levelLabel(zone.level) }}</span></strong>
-              <span>sekitar {{ formatDistance(zone.length) }} di dalam zona</span>
+              <strong
+                >{{ zone.label
+                }}<span
+                  v-if="zone.level"
+                  class="ja-route-level"
+                  :class="`is-${zone.level.toLowerCase()}`"
+                  >{{ levelLabel(zone.level) }}</span
+                ></strong
+              >
+              <span
+                >sekitar {{ formatDistance(zone.length) }} di dalam zona</span
+              >
             </button>
           </div>
 
@@ -376,21 +495,30 @@
             <h4>Fasilitas dekat rute</h4>
             <template v-for="facility in facilityGroups">
               <p
-                v-if="insights.facilities[facility.id] && !insights.facilities[facility.id].length"
+                v-if="
+                  insights.facilities[facility.id] &&
+                  !insights.facilities[facility.id].length
+                "
                 :key="`${facility.id}-none`"
                 class="ja-route-muted"
               >
-                Tidak ada {{ facility.label.toLowerCase() }} dalam {{ facility.radius }}.
+                Tidak ada {{ facility.label.toLowerCase() }} dalam
+                {{ facility.radius }}.
               </p>
               <button
-                v-for="(item, index) in (insights.facilities[facility.id] || []).slice(0, 3)"
+                v-for="(item, index) in (
+                  insights.facilities[facility.id] || []
+                ).slice(0, 3)"
                 :key="`${facility.id}-${index}`"
                 type="button"
                 class="ja-route-item-main"
                 @click="$emit('focus-point', item)"
               >
                 <strong>{{ item.name }}</strong>
-                <span>{{ facility.label }} · {{ formatDistance(item.distance) }} dari rute</span>
+                <span
+                  >{{ facility.label }} ·
+                  {{ formatDistance(item.distance) }} dari rute</span
+                >
               </button>
             </template>
           </div>
@@ -398,9 +526,11 @@
           <div v-if="insights && insights.apj !== null" class="ja-route-group">
             <h4>Penerangan jalan (APJ)</h4>
             <p class="ja-route-muted">
-              {{ insights.apj
-                ? `${insights.apj} titik APJ tercatat di sepanjang rute.`
-                : 'Tidak ada titik APJ tercatat di sepanjang rute.' }}
+              {{
+                insights.apj
+                  ? `${insights.apj} titik APJ tercatat di sepanjang rute.`
+                  : 'Tidak ada titik APJ tercatat di sepanjang rute.'
+              }}
             </p>
           </div>
         </section>
@@ -413,21 +543,28 @@
             @click="stepsOpen = !stepsOpen"
           >
             Petunjuk arah ({{ selectedRoute.steps.length }} langkah)
-            <Icon :name="stepsOpen ? 'chevron-up' : 'chevron-down'" size="14px" aria-hidden="true" />
+            <Icon
+              :name="stepsOpen ? 'chevron-up' : 'chevron-down'"
+              size="14px"
+              aria-hidden="true"
+            />
           </button>
           <ol v-if="stepsOpen" class="ja-route-steps">
             <li v-for="(step, index) in selectedRoute.steps" :key="index">
               <button type="button" @click="$emit('focus-point', step)">
                 <span class="ja-route-step-index">{{ index + 1 }}</span>
                 <span class="ja-route-step-text">{{ step.text }}</span>
-                <span v-if="step.distance" class="ja-route-step-distance">{{ formatDistance(step.distance) }}</span>
+                <span v-if="step.distance" class="ja-route-step-distance">{{
+                  formatDistance(step.distance)
+                }}</span>
               </button>
             </li>
           </ol>
         </section>
         <p class="ja-route-credit">
-          Jalur dari OpenStreetMap (OSRM FOSSGIS), waktu tempuh perkiraan tanpa lalu lintas.
-          Kondisi dari data Jalan Aing (DBMPR, BPBD, Dinkes, Dishub).
+          Jalur dari OpenStreetMap (OSRM FOSSGIS), waktu tempuh perkiraan tanpa
+          lalu lintas. Kondisi dari data Jalan Aing (DBMPR, BPBD, Dinkes,
+          Dishub).
         </p>
       </div>
     </div>
@@ -483,9 +620,17 @@ export default {
       handleSwiped: false,
       quickTargets: [
         { id: 'halte', label: 'Halte Bus MJT', detail: 'Data koridor MJT' },
-        { id: 'rumahSakit', label: 'Rumah Sakit', detail: 'Data Dinas Kesehatan' },
+        {
+          id: 'rumahSakit',
+          label: 'Rumah Sakit',
+          detail: 'Data Dinas Kesehatan',
+        },
         { id: 'puskesmas', label: 'Puskesmas', detail: 'Data Dinas Kesehatan' },
-        { id: 'restArea', label: 'Rest Area', detail: 'Data Dinas Perhubungan' },
+        {
+          id: 'restArea',
+          label: 'Rest Area',
+          detail: 'Data Dinas Perhubungan',
+        },
       ],
       facilityGroups: [
         { id: 'rumahSakit', label: 'Rumah Sakit', radius: '800 m' },
@@ -500,19 +645,19 @@ export default {
       if (!field) return []
       const actions = []
       actions.push({
-          key: 'me',
-          action: 'me',
-          name: 'Lokasi saya',
-          detail: this.userLocation
-            ? 'Gunakan posisi Anda saat ini'
-            : 'Izinkan akses lokasi di browser',
-        })
-        actions.push({
-          key: 'map',
-          action: 'map',
-          name: 'Pilih di peta',
-          detail: 'Ketuk titik pada peta',
-        })
+        key: 'me',
+        action: 'me',
+        name: 'Lokasi saya',
+        detail: this.userLocation
+          ? 'Gunakan posisi Anda saat ini'
+          : 'Izinkan akses lokasi di browser',
+      })
+      actions.push({
+        key: 'map',
+        action: 'map',
+        name: 'Pilih di peta',
+        detail: 'Ketuk titik pada peta',
+      })
       return [
         ...actions,
         ...this.results.map((place) => ({
@@ -556,7 +701,9 @@ export default {
         return 'Data Bus MJT sedang tidak dapat dimuat.'
       const halte = transit.nearestHalte
       return halte
-        ? `Tidak ada koridor yang menghubungkan kedua titik dalam jarak jalan kaki. Halte terdekat: ${halte.name} (${formatDistance(halte.distance)}).`
+        ? `Tidak ada koridor yang menghubungkan kedua titik dalam jarak jalan kaki. Halte terdekat: ${
+            halte.name
+          } (${formatDistance(halte.distance)}).`
         : 'Tidak ada koridor Bus MJT di sekitar titik ini.'
     },
     carWarning() {
@@ -579,7 +726,11 @@ export default {
         parts.push(
           insights.hazards
             .map((zone) =>
-              zone.level ? `${zone.label.toLowerCase()} ${this.levelLabel(zone.level).toLowerCase()}` : zone.label.toLowerCase()
+              zone.level
+                ? `${zone.label.toLowerCase()} ${this.levelLabel(
+                    zone.level
+                  ).toLowerCase()}`
+                : zone.label.toLowerCase()
             )
             .join(', ')
         )
@@ -620,7 +771,9 @@ export default {
   },
   mounted() {
     if (window.matchMedia('(min-width: 768px)').matches)
-      this.$nextTick(() => this.$refs[this.from ? 'input-to' : 'input-from']?.[0]?.focus())
+      this.$nextTick(() =>
+        this.$refs[this.from ? 'input-to' : 'input-from']?.[0]?.focus()
+      )
   },
   beforeDestroy() {
     window.clearTimeout(this.searchTimer)
@@ -642,7 +795,9 @@ export default {
     },
     onHandleTouchEnd(event) {
       if (this.handleTouchY === null) return
-      const delta = (event.changedTouches[0]?.clientY ?? this.handleTouchY) - this.handleTouchY
+      const delta =
+        (event.changedTouches[0]?.clientY ?? this.handleTouchY) -
+        this.handleTouchY
       this.handleTouchY = null
       if (Math.abs(delta) < 30) return
       this.handleSwiped = true
@@ -656,7 +811,9 @@ export default {
       return option.legs.filter((leg) => leg.type === 'ride')
     },
     levelLabel(level) {
-      return { TINGGI: 'Tinggi', SEDANG: 'Sedang', RENDAH: 'Rendah' }[level] || ''
+      return (
+        { TINGGI: 'Tinggi', SEDANG: 'Sedang', RENDAH: 'Rendah' }[level] || ''
+      )
     },
     transitNote(option) {
       if (option.closed)
@@ -718,8 +875,7 @@ export default {
     moveOption(change) {
       if (!this.options.length) return
       this.activeOption =
-        (this.activeOption + change + this.options.length) %
-        this.options.length
+        (this.activeOption + change + this.options.length) % this.options.length
     },
     chooseActiveOption() {
       const option = this.options[this.activeOption]
@@ -1522,13 +1678,16 @@ button.ja-route-row:active {
     transition: none;
   }
 }
-.ja-route-intro, .ja-route-list-hint {
+.ja-route-intro,
+.ja-route-list-hint {
   margin: 4px 0 0;
   color: var(--ja-muted);
   font-size: 12px;
   line-height: 1.5;
 }
-.ja-route-list-hint { padding: 0 25px 16px; }
+.ja-route-list-hint {
+  padding: 0 25px 16px;
+}
 .ja-route-start-actions {
   display: grid;
   gap: 8px;
@@ -1544,17 +1703,44 @@ button.ja-route-row:active {
   font-weight: 700;
   cursor: pointer;
 }
-.ja-route-start-actions button:hover { border-color: var(--ja-green); }
-.ja-route-row { padding: 16px; margin-bottom: 10px; }
-.ja-route-row.is-preview { background: #e6f6ec; }
-.ja-route-back { position: sticky; top: 0; z-index: 2; background: white; }
+.ja-route-start-actions button:hover {
+  border-color: var(--ja-green);
+}
+.ja-route-row {
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.ja-route-row.is-preview {
+  background: #e6f6ec;
+}
+.ja-route-back {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+}
 @media (max-width: 767px) {
-  .ja-route-intro { display: none; }
-  .ja-route-body.is-searching { visibility: hidden; }
-  .ja-route-body.is-picking { max-height: 100px; }
-  .ja-route-body.is-picking .ja-route-quick { display: none; }
-  .ja-route-start-actions { grid-template-columns: 1fr 1fr; padding: 12px 16px 0; }
-  .ja-route-start-actions button { font-size: 12px; }
-  .ja-route-list-hint { padding: 0 16px 12px; }
+  .ja-route-intro {
+    display: none;
+  }
+  .ja-route-body.is-searching {
+    visibility: hidden;
+  }
+  .ja-route-body.is-picking {
+    max-height: 100px;
+  }
+  .ja-route-body.is-picking .ja-route-quick {
+    display: none;
+  }
+  .ja-route-start-actions {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px 16px 0;
+  }
+  .ja-route-start-actions button {
+    font-size: 12px;
+  }
+  .ja-route-list-hint {
+    padding: 0 16px 12px;
+  }
 }
 </style>

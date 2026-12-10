@@ -58,7 +58,10 @@ export function getCorridors() {
             const cumulative = cumulativeDistances(line)
             const shelters = (route.shelters || [])
               .map((shelter) => {
-                const point = [Number(shelter.latitude), Number(shelter.longitude)]
+                const point = [
+                  Number(shelter.latitude),
+                  Number(shelter.longitude),
+                ]
                 if (!point.every(Number.isFinite)) return null
                 const snap = snapToLine(line, point)
                 return {
@@ -75,7 +78,9 @@ export function getCorridors() {
               key: `${route.route_id}:${order}`,
               routeId: String(route.route_id),
               kor: route.kor || 'MJT',
-              color: /^#[0-9a-f]{6}$/i.test(route.color) ? route.color : '#2563EB',
+              color: /^#[0-9a-f]{6}$/i.test(route.color)
+                ? route.color
+                : '#2563EB',
               name: route.route || '',
               origin: route.origin || '',
               toward: route.toward || '',
@@ -137,7 +142,8 @@ function isOpen(corridor, minutes) {
 }
 
 function walkLeg(from, to) {
-  const distance = haversine([from.lat, from.lng], [to.lat, to.lng]) * WALK_DETOUR
+  const distance =
+    haversine([from.lat, from.lng], [to.lat, to.lng]) * WALK_DETOUR
   return {
     type: 'walk',
     from,
@@ -172,7 +178,12 @@ function rideLeg(corridor, board, alight, buses) {
     duration: distance / BUS_SPEED + Math.max(0, stops - 1) * STOP_DWELL,
     wait: live ? live.seconds : DEFAULT_WAIT,
     waitSource: live ? 'live' : 'estimate',
-    coords: sliceLine(corridor.line, corridor.cumulative, board.along, alight.along),
+    coords: sliceLine(
+      corridor.line,
+      corridor.cumulative,
+      board.along,
+      alight.along
+    ),
   }
 }
 
@@ -273,22 +284,22 @@ export async function planTransit(from, to, { signal, now = new Date() } = {}) {
         transfers.forEach(({ transferOut, transferIn, gap }) => {
           if (transferOut.along - board.along < 300) return
           finals.forEach(({ shelter: alight }) => {
-              if (alight.along - transferIn.along < 300) return
-              const legs = [
-                walkLeg(fromPoint, board),
-                rideLeg(first, board, transferOut, buses),
-                ...(gap > 20 ? [walkLeg(transferOut, transferIn)] : []),
-                rideLeg(second, transferIn, alight, buses),
-                walkLeg(alight, toPoint),
-              ]
-              keep(
-                summarize(
-                  legs,
-                  !isOpen(first, minutes) || !isOpen(second, minutes),
-                  [first.hours?.label, second.hours?.label]
-                )
+            if (alight.along - transferIn.along < 300) return
+            const legs = [
+              walkLeg(fromPoint, board),
+              rideLeg(first, board, transferOut, buses),
+              ...(gap > 20 ? [walkLeg(transferOut, transferIn)] : []),
+              rideLeg(second, transferIn, alight, buses),
+              walkLeg(alight, toPoint),
+            ]
+            keep(
+              summarize(
+                legs,
+                !isOpen(first, minutes) || !isOpen(second, minutes),
+                [first.hours?.label, second.hours?.label]
               )
-            })
+            )
+          })
         })
       })
     })

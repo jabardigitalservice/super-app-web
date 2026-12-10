@@ -1,5 +1,10 @@
 const HEIC_EXT = /\.(heic|heif)$/i
-const HEIC_MIME = ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence']
+const HEIC_MIME = [
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence',
+]
 
 /**
  * Cheap synchronous check — no library load.
@@ -33,5 +38,8 @@ export async function convertHeicToJpg(file, { quality = 0.85 } = {}) {
 
   const blob = await heicTo({ blob: file, type: 'image/jpeg', quality })
   const newName = `${(file.name || 'photo').replace(HEIC_EXT, '')}.jpg`
-  return new File([blob], newName, { type: 'image/jpeg', lastModified: Date.now() })
+  return new File([blob], newName, {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  })
 }

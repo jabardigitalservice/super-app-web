@@ -91,7 +91,11 @@ export default {
       this.marker.on('dragend', () => {
         const latLng = this.marker.getLatLng()
         const position = { lat: latLng.lat, lng: latLng.lng }
-        this.$emit('dragend:marker', { position, map: this.map, event: { latlng: latLng } })
+        this.$emit('dragend:marker', {
+          position,
+          map: this.map,
+          event: { latlng: latLng },
+        })
         this.lookupAddress(position)
       })
     },
@@ -110,11 +114,15 @@ export default {
     toPlace(nominatimResult) {
       const address = nominatimResult.address || {}
       const component = (longName, type) =>
-        longName ? { long_name: longName, short_name: longName, types: [type] } : null
+        longName
+          ? { long_name: longName, short_name: longName, types: [type] }
+          : null
 
       const kota = address.city || address.county || address.state_district
-      const kecamatan = address.city_district || address.suburb || address.municipality
-      const kelurahan = address.village || address.neighbourhood || address.hamlet
+      const kecamatan =
+        address.city_district || address.suburb || address.municipality
+      const kelurahan =
+        address.village || address.neighbourhood || address.hamlet
 
       return {
         name: address.road || nominatimResult.display_name?.split(',')[0] || '',

@@ -6,7 +6,12 @@ const WEST_JAVA_BOUNDS = Object.freeze({
 })
 
 export function isJalanAingLocation(lat, lng) {
-  return Number.isFinite(lat) && Number.isFinite(lng)
-    && lat >= WEST_JAVA_BOUNDS.minLat && lat <= WEST_JAVA_BOUNDS.maxLat
-    && lng >= WEST_JAVA_BOUNDS.minLng && lng <= WEST_JAVA_BOUNDS.maxLng
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= WEST_JAVA_BOUNDS.minLat &&
+    lat <= WEST_JAVA_BOUNDS.maxLat &&
+    lng >= WEST_JAVA_BOUNDS.minLng &&
+    lng <= WEST_JAVA_BOUNDS.maxLng
+  )
 }
