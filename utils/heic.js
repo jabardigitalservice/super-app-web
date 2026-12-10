@@ -19,6 +19,33 @@ export function isLikelyHeic(file) {
   return HEIC_EXT.test(file.name || '')
 }
 
+const HEIC_BRANDS = [
+  'heic',
+  'heix',
+  'hevc',
+  'hevx',
+  'heim',
+  'heis',
+  'mif1',
+  'msf1',
+]
+
+/**
+ * Cek isi file (magic bytes "ftyp" + brand HEIF). Beberapa galeri Android
+ * (mis. Samsung) memberi foto HEIF nama/tipe JPEG, jadi cek nama saja tidak cukup.
+ */
+export async function sniffHeic(file) {
+  if (!file || typeof file.slice !== 'function') return false
+  try {
+    const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer())
+    const text = String.fromCharCode(...bytes)
+    if (text.slice(4, 8) !== 'ftyp') return false
+    return HEIC_BRANDS.some((brand) => text.slice(8).includes(brand))
+  } catch (error) {
+    return false
+  }
+}
+
 /**
  * Convert a HEIC/HEIF file to a JPEG `File`. Non-HEIC input is returned untouched
  * without loading the converter. Throws if the conversion itself fails — the
@@ -29,15 +56,16 @@ export function isLikelyHeic(file) {
  * @returns {Promise<File>}
  */
 export async function convertHeicToJpg(file, { quality = 0.85 } = {}) {
-  if (!isLikelyHeic(file)) return file
+  const sniffed = await sniffHeic(file)
+  if (!sniffed && !isLikelyHeic(file)) return file
 
   const { heicTo, isHeic } = await import('heic-to')
 
-  const reallyHeic = await isHeic(file).catch(() => true)
+  const reallyHeic = sniffed || (await isHeic(file).catch(() => true))
   if (!reallyHeic) return file
 
   const blob = await heicTo({ blob: file, type: 'image/jpeg', quality })
-  const newName = `${(file.name || 'photo').replace(HEIC_EXT, '')}.jpg`
+  const newName = `${(file.name || 'photo').replace(/\.[^.]+$/, '')}.jpg`
   return new File([blob], newName, {
     type: 'image/jpeg',
     lastModified: Date.now(),
