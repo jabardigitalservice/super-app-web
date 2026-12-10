@@ -105,7 +105,10 @@ function provincialSections(samples, bounds, data, nameOf) {
         length: section.length,
         startAlong: section.startAlong,
         condition:
-          properties.kondisijalan || properties.kondisi || properties.KONDISI || '',
+          properties.kondisijalan ||
+          properties.kondisi ||
+          properties.KONDISI ||
+          '',
         lat: middle[0],
         lng: middle[1],
         coords: section.coords,
@@ -205,6 +208,8 @@ export function analyzeRoute(line, datasets, nameOf, failed = []) {
           .length
       : null,
     pending: INSIGHT_LAYERS.filter((id) => !loaded(id) && !failed.includes(id)),
-    unavailable: INSIGHT_LAYERS.filter((id) => !loaded(id) && failed.includes(id)),
+    unavailable: INSIGHT_LAYERS.filter(
+      (id) => !loaded(id) && failed.includes(id)
+    ),
   }
 }

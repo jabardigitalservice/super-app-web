@@ -29,5 +29,13 @@ export const parseCsv = (text) => {
 
 export const csvRecords = (text) => {
   const [headers = [], ...rows] = parseCsv(text)
-  return rows.map((row) => headers.reduce((record, header, index) => ({ ...record, [header.trim()]: (row[index] || '').trim() }), {}))
+  return rows.map((row) =>
+    headers.reduce(
+      (record, header, index) => ({
+        ...record,
+        [header.trim()]: (row[index] || '').trim(),
+      }),
+      {}
+    )
+  )
 }

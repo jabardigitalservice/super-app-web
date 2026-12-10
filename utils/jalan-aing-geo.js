@@ -43,7 +43,9 @@ export function decodePolyline(encoded = '') {
 export function cumulativeDistances(line) {
   const cumulative = [0]
   for (let index = 1; index < line.length; index++)
-    cumulative.push(cumulative[index - 1] + haversine(line[index - 1], line[index]))
+    cumulative.push(
+      cumulative[index - 1] + haversine(line[index - 1], line[index])
+    )
   return cumulative
 }
 
@@ -98,7 +100,10 @@ export function sliceLine(line, cumulative, startAlong, endAlong) {
     const t = Math.max(0, Math.min(1, (along - cumulative[index]) / segment))
     const a = line[index]
     const b = line[index + 1] || a
-    return { index, point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }
+    return {
+      index,
+      point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+    }
   }
   const start = pointAt(startAlong)
   const end = pointAt(endAlong)

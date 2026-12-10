@@ -920,7 +920,8 @@ export default {
       // unavailable so the UI stops saying "Memuat…" forever, but keep the
       // download going: if it finishes, the data still shows up.
       const timer = window.setTimeout(() => {
-        if (this.geoJsonData[id] || this.requestController.signal.aborted) return
+        if (this.geoJsonData[id] || this.requestController.signal.aborted)
+          return
         this.$set(this.geoJsonFailed, id, true)
         this.$emit('dataset-slow', id)
       }, GEOJSON_SLOW_MS)
@@ -1149,7 +1150,9 @@ export default {
             continue
           let lat, lon
           if (feature.geometry.type === 'Point') {
-            [lon, lat] = feature.geometry.coordinates || []
+            const coords = feature.geometry.coordinates || []
+            lon = coords[0]
+            lat = coords[1]
           } else {
             const bounds = this.leaflet.geoJSON(feature).getBounds()
             if (!bounds.isValid()) continue
@@ -1435,22 +1438,21 @@ export default {
       if (!this.map || !this.leaflet) return
       this.clearRoute()
       const L = this.leaflet
-      const markers = points
-        .filter(Boolean)
-        .map(({ point, label, variant }) =>
-          L.marker([point.lat, point.lng], {
-            icon: L.divIcon({
-              className: `jalan-aing-route-pin is-${variant}`,
-              html: `<span>${label}</span>`,
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            }),
-            keyboard: false,
-            interactive: false,
-            zIndexOffset: 1200,
-          })
-        )
-      if (markers.length) this.routeLayer = L.layerGroup(markers).addTo(this.map)
+      const markers = points.filter(Boolean).map(({ point, label, variant }) =>
+        L.marker([point.lat, point.lng], {
+          icon: L.divIcon({
+            className: `jalan-aing-route-pin is-${variant}`,
+            html: `<span>${label}</span>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          }),
+          keyboard: false,
+          interactive: false,
+          zIndexOffset: 1200,
+        })
+      )
+      if (markers.length)
+        this.routeLayer = L.layerGroup(markers).addTo(this.map)
     },
     clearRoute() {
       if (this.routeLayer) {
