@@ -144,6 +144,34 @@
             </fieldset>
 
             <label
+              v-if="isOtherCategory"
+              class="ja-complaint-field"
+              :class="{ 'has-error': formErrors.otherCategory }"
+            >
+              <span>
+                Jenis keadaan darurat
+                <b class="ja-required" aria-label="wajib diisi">*</b>
+              </span>
+              <input
+                v-model.trim="formData.otherCategory"
+                type="text"
+                maxlength="50"
+                required
+                aria-describedby="other-category-help"
+                :aria-invalid="Boolean(formErrors.otherCategory)"
+                placeholder="Contoh: Tumpahan oli di jalan"
+                @blur="validateField('otherCategory')"
+                @input="revalidateField('otherCategory')"
+              />
+              <small
+                id="other-category-help"
+                :class="{ 'is-error': formErrors.otherCategory }"
+                aria-live="polite"
+                >{{ formErrors.otherCategory || 'Maksimal 50 karakter.' }}</small
+              >
+            </label>
+
+            <label
               class="ja-complaint-field"
               :class="{ 'has-error': formErrors.title }"
             >
@@ -807,6 +835,7 @@ const SUBMIT_API_ENABLED = true
 // Aktifkan lagi bila diperlukan untuk testing tanpa upload nyata.
 // const FALLBACK_PHOTO_URL = 'https://file.digitalservice.id/superapp-utilities-public/utilities/uploads/2026/04/c3pTFZ4gUHNMU8vy.jpg'
 const emptyFormData = () => ({
+  otherCategory: '',
   title: '',
   description: '',
   photos: [],
@@ -851,6 +880,9 @@ export default {
     }
   },
   computed: {
+    isOtherCategory() {
+      return this.selectedCategory === CATEGORY_ALIASES.lainnya
+    },
     photoUploadSummary() {
       const photos = this.formData.photos
       const done = photos.filter(
@@ -999,6 +1031,10 @@ export default {
     },
     selectCategory(category) {
       this.selectedCategory = category
+      if (!this.isOtherCategory) {
+        this.formData.otherCategory = ''
+        this.$delete(this.formErrors, 'otherCategory')
+      }
       if (this.$route.query.category !== category)
         this.$router.replace({ query: { ...this.$route.query, category } })
     },
@@ -1192,6 +1228,10 @@ export default {
     },
     validationMessage(field) {
       const value = this.formData[field]
+      if (field === 'otherCategory' && this.isOtherCategory)
+        return value.trim() && value.trim().length <= 50
+          ? ''
+          : 'Isi jenis keadaan darurat, maksimal 50 karakter.'
       if (field === 'title')
         return value.length >= 5 ? '' : 'Judul aduan minimal 5 karakter.'
       if (field === 'description')
@@ -1226,7 +1266,7 @@ export default {
       if (this.formErrors[field]) this.validateField(field)
     },
     continueToReporter() {
-      if (!this.validateFields(['title', 'description'])) return
+      if (!this.validateFields(['otherCategory', 'title', 'description'])) return
       this.currentStep = 3
     },
     handlePhotoUpload(event) {
@@ -1375,6 +1415,10 @@ export default {
       })
     },
     async submitReport() {
+      if (!this.validateField('otherCategory')) {
+        this.currentStep = 2
+        return
+      }
       if (
         !this.validateFields([
           'reporterName',
@@ -1451,6 +1495,9 @@ export default {
           source_id: 'sapawarga',
           category_id: 'jalan-aing',
           complaint_subcategory_id: this.selectedCategory,
+          ...(this.isOtherCategory && {
+            subcategory_child_id: this.formData.otherCategory.trim(),
+          }),
           title: this.formData.title,
           description: this.formData.description,
           type: this.formData.complaintType === 'privat' ? 'private' : 'public',
