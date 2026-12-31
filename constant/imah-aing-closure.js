@@ -22,10 +22,10 @@ export const IMAH_AING_SUBMIT_REFRESH_TIMEOUT_MS = 3000
 // di gambar; `width`/`height` diisi supaya tidak ada layout shift.
 export const IMAH_AING_CLOSED_IMAGES = [
   {
-    src: '/images/imah-aing/closed/penutupan-batch-1-v2-01.webp',
-    alt: 'Wargi, catat tanggalnya! Usulan Imah Aing telah ditutup untuk masuk tahap verifikasi dan validasi selanjutnya, terhitung tanggal 1 Oktober 2026. Pengusulan akan dibuka kembali 1 November 2026',
+    src: '/images/imah-aing/closed/penutupan-batch-2-01.webp',
+    alt: 'Pemberitahuan! Pengajuan Bantuan Imah Aing Batch 2 telah ditutup terhitung sejak Kamis, 31 Desember 2026 pukul 12.00 WIB. Hubungi Hotline Jabar untuk mendapatkan informasi lebih lanjut',
     width: 1080,
-    height: 1738,
+    height: 1350,
   },
   {
     src: '/images/imah-aing/closed/penutupan-batch-1-v2-02.webp',
